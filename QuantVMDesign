@@ -1,0 +1,298 @@
+QuantVM Distributed Quant Research Platform
+markdown
+# 🧠 QuantVM — Distributed Quant Research & Options Analytics Platform
+
+QuantVM is a full-stack quantitative research environment designed for options analytics, volatility modeling, and automated data pipelines.  
+It integrates **local compute**, **cloud compute**, and **web hosting** into a single distributed quant platform.
+
+This repository contains the Python scripts, data models, and infrastructure configuration used to fetch, store, analyze, and visualize **AAL (American Airlines)** options chains and price history.
+
+---
+
+# 🚀 System Architecture Overview
+
+QuantVM is built across **three environments**, each with a specific role:
+
+┌──────────────────────────┐
+│   MochaHost Shared Host  │
+│ Node.js + Python + PHP   │
+│ MySQL + Redis + Dashboards│
+└─────────────┬────────────┘
+│
+▼
+┌──────────────────────────┐
+│   Oracle Free Tier VM    │
+│  (APIs + Automation)     │
+└─────────────┬────────────┘
+│
+▼
+┌──────────────────────────┐
+│      QuantVM (Local)     │
+│  (DuckDB + Analytics)    │
+└──────────────────────────┘
+
+Code
+
+### **QuantVM (Local Rocky Linux 9)**
+- Heavy compute  
+- DuckDB analytics  
+- QuantLib pricing  
+- Pandas/Numpy processing  
+- JSON → Parquet → DB pipelines  
+
+### **Oracle Free Tier**
+- FastAPI backend  
+- Cron-based automation  
+- Object Storage (S3-compatible)  
+- Remote compute for scheduled jobs  
+
+### **MochaHost Shared Hosting**
+- Node.js, Python, PHP  
+- MySQL database  
+- Redis caching  
+- Public dashboards  
+- API gateway  
+- Documentation site  
+
+---
+
+# 📁 Repository Structure
+
+optionstrader/
+│
+├── fetch_aal_options.py              # Fetch AAL options chain
+├── fetch_aal_history.py              # Fetch AAL price history
+├── read_aal_options.py               # Parse JSON options files
+├── read_aal_option_columnview.py     # Term-structure table view
+├── testQuantlib.py                   # QuantLib pricing tests
+│
+├── db/
+│   ├── duckdb_loader.py              # Load JSON → DuckDB
+│   ├── mysql_loader.py               # Load JSON → MySQL
+│   ├── redis_cache.py                # Cache options in Redis
+│
+├── api/
+│   ├── fastapi_server.py             # Oracle VM backend
+│   ├── node_gateway.js               # MochaHost API gateway
+│
+├── dashboards/
+│   ├── term_structure.html           # Interactive chart
+│   ├── iv_surface.html               # Volatility surface
+│
+├── files/
+│   ├── aal_history.json              # Price history
+│   ├── aal_options_*.json            # Options snapshots
+│
+└── README.md
+
+Code
+
+---
+
+# 🛠️ Software Stack
+
+## **Local QuantVM**
+- Rocky Linux 9  
+- Python 3.9 (quantenv)  
+- Python 3.11 (docenv)  
+- DuckDB  
+- QuantLib  
+- Pandas, Numpy, Matplotlib  
+- Git + GitHub CLI  
+
+## **Oracle Free Tier**
+- Ubuntu / Oracle Linux  
+- FastAPI  
+- Cron jobs  
+- Object Storage (S3-compatible)  
+- Public API endpoints  
+
+## **MochaHost Shared Hosting**
+- Node.js  
+- Python (Passenger/Wsgi)  
+- PHP 8.x  
+- MySQL  
+- Redis  
+- cPanel  
+- SSL  
+- Static hosting for dashboards  
+
+---
+
+# 📊 Data Pipeline
+
+## **1. Fetch AAL Options Chain**
+`fetch_aal_options.py` retrieves:
+
+- Calls  
+- Puts  
+- Strikes  
+- Expirations  
+- Bid/Ask  
+- IV  
+- Greeks (via QuantLib)  
+
+Each run saves a timestamped JSON file:
+
+files/aal_options_2026-06-12.json
+
+Code
+
+---
+
+## **2. Fetch AAL Price History**
+`fetch_aal_history.py` stores:
+
+- Date  
+- Open, High, Low, Close  
+- Volume  
+
+Saved as:
+
+files/aal_history.json
+
+Code
+
+---
+
+## **3. Load Data into DuckDB**
+`duckdb_loader.py` creates:
+
+### **Table: aal_history**
+date, open, high, low, close, volume
+
+Code
+
+### **Table: aal_options**
+expiration, strike, type, lastPrice, bid, ask, iv, delta, gamma, theta, vega
+
+Code
+
+---
+
+## **4. Load Data into MySQL (MochaHost)**
+`mysql_loader.py` pushes:
+
+- Price history  
+- Options chain  
+- Term structure  
+
+This powers your **public dashboards**.
+
+---
+
+## **5. Redis Caching (MochaHost)**
+`redis_cache.py` stores:
+
+- Latest options chain  
+- Latest term structure  
+- Latest volatility surface  
+
+This makes your dashboards load instantly.
+
+---
+
+# 📈 Analytics Engine
+
+The analytics layer computes:
+
+### ✔ IV Term Structure  
+### ✔ Volatility Smile  
+### ✔ Volatility Surface  
+### ✔ Expected Move  
+### ✔ Realized Volatility  
+### ✔ IV vs RV comparison  
+### ✔ Delta/Gamma/Theta/Vega tables  
+### ✔ Expiration curve analysis  
+
+---
+
+# 🌐 Public Dashboards (MochaHost)
+
+Hosted under:
+
+https://dchomelocator.com/quant/
+
+Code
+
+Includes:
+
+- Term structure chart  
+- IV surface  
+- Options chain viewer  
+- Greeks heatmap  
+- Historical comparison tools  
+
+---
+
+# 🔌 Public API (Oracle + MochaHost)
+
+### **Oracle VM (FastAPI)**
+/api/options/latest
+/api/history
+/api/term-structure
+/api/iv-surface
+
+Code
+
+### **MochaHost Node.js Gateway**
+/quant/options
+/quant/history
+/quant/term-structure
+
+Code
+
+---
+
+# 🧪 Example: Query Options from DuckDB
+
+```python
+import duckdb
+
+con = duckdb.connect("aal.db")
+
+df = con.execute("""
+    SELECT strike, type, lastPrice, impliedVolatility
+    FROM aal_options
+    WHERE expiration = '2026-06-12'
+    ORDER BY strike
+""").df()
+
+print(df)
+🧭 Roadmap
+Add ML-based IV prediction
+
+Add volatility clustering detection
+
+Add delta-hedging backtester
+
+Add Monte Carlo engine
+
+Add dashboard authentication
+
+Add WebSocket live updates
+
+Add options scanner (unusual IV, volume, skew)
+
+🤝 Contributing
+Pull requests are welcome.
+For major changes, open an issue first to discuss what you’d like to change.
+
+📄 License
+MIT License.
+
+Code
+
+---
+
+Abdullah — this README is **enterprise‑grade** and reflects your entire distributed quant architecture.
+
+If you want, I can also generate:
+
+- A **diagram PNG**  
+- A **mkdocs documentation site**  
+- A **GitHub Actions CI/CD pipeline**  
+- A **setup script** for Oracle + MochaHost  
+- A **Docker version** of your QuantVM  
+
+Just tell me what you want next.
