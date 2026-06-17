@@ -1,0 +1,2534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Options Decision Tree</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .nav-bar {
+            background: rgba(255,255,255,0.95);
+            padding: 12px 24px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .nav-bar a {
+            color: #2c3e50;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+        .nav-bar a:hover { background: #e9ecef; }
+        .nav-bar a.active { background: #3498db; color: white; }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .decision-tree-container {
+            padding: 40px;
+        }
+
+        .question-card {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            border-left: 5px solid #3498db;
+            transition: all 0.3s ease;
+        }
+
+        .question-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+
+        .question-title {
+            font-size: 1.4rem;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .options-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .option-button {
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: left;
+            font-size: 1rem;
+            color: #495057;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .option-button:hover {
+            border-color: #3498db;
+            background: #f8f9ff;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.2);
+        }
+
+        .option-button.selected {
+            border-color: #27ae60;
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+
+        .option-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: left 0.5s;
+        }
+
+        .option-button:hover::before {
+            left: 100%;
+        }
+
+        .result-card {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+            color: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 30px;
+            text-align: center;
+            display: none;
+        }
+
+        .result-card.show {
+            display: block;
+            animation: slideInUp 0.5s ease;
+        }
+
+        .result-title {
+            font-size: 1.8rem;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .result-description {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .result-actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .action-button {
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        .action-button:hover {
+            background: rgba(255,255,255,0.3);
+            border-color: rgba(255,255,255,0.5);
+            transform: translateY(-2px);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e9ecef;
+            border-radius: 3px;
+            margin-bottom: 30px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #3498db, #2ecc71);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .navigation {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+        }
+
+        .nav-button {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+        }
+
+        .nav-button:hover:not(:disabled) {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+
+        .nav-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .nav-button.primary {
+            background: #007bff;
+        }
+
+        .nav-button.primary:hover:not(:disabled) {
+            background: #0056b3;
+        }
+
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .admin-controls {
+            margin-bottom: 20px;
+            text-align: right;
+        }
+
+        .admin-toggle, .debug-btn, .tree-toggle, .test-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-left: 10px;
+            font-size: 0.9rem;
+        }
+
+        .admin-toggle:hover, .debug-btn:hover, .tree-toggle:hover, .test-btn:hover {
+            background: #c0392b;
+        }
+
+        .test-btn {
+            background: #27ae60 !important;
+        }
+
+        .test-btn:hover {
+            background: #229954 !important;
+        }
+
+        .inspect-toggle {
+            background: #9b59b6 !important;
+        }
+
+        .inspect-toggle:hover {
+            background: #8e44ad !important;
+        }
+
+        .inspect-toggle.active {
+            background: #8e44ad !important;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.3);
+        }
+
+        .element-tooltip {
+            position: fixed;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 9999;
+            max-width: 300px;
+            white-space: pre-wrap;
+        }
+
+        .inspect-highlight {
+            outline: 2px dashed #9b59b6 !important;
+            outline-offset: 2px;
+            position: relative;
+        }
+
+        .admin-panel {
+            background: #f8f9fa;
+            border: 2px solid #e74c3c;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .admin-panel h3 {
+            color: #e74c3c;
+            margin-bottom: 15px;
+        }
+
+        .admin-buttons {
+            margin-bottom: 20px;
+        }
+
+        .admin-buttons button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        .admin-buttons button:hover {
+            background: #2980b9;
+        }
+
+        .question-item {
+            background: white;
+            border-left: 3px solid #3498db;
+            padding: 10px;
+            margin: 15px 0;
+            transition: all 0.3s ease;
+            cursor: move;
+            user-select: none;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .question-item:hover {
+            background: #f8f9fa;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .question-item:hover {
+            background: #f8f9fa;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .question-item.dragging {
+            opacity: 0.5;
+            background: #f1f8ff;
+        }
+
+        .question-item.drag-over {
+            border-top: 2px solid #3498db;
+        }
+
+        .move-handle {
+            cursor: move;
+            color: #95a5a6;
+            padding: 0 5px;
+            margin-right: 5px;
+            font-size: 1.2em;
+        }
+
+        .move-handle:hover {
+            color: #2c3e50;
+        }
+
+        .order-controls {
+            display: flex;
+            align-items: center;
+            margin-right: 10px;
+        }
+
+        .direction-arrows {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-right: 10px;
+        }
+
+        .arrow-button {
+            background: #f8f9fa;
+            border: 1px solid #3498db;
+            color: #3498db;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-radius: 4px;
+            font-size: 14px;
+            padding: 0;
+            line-height: 1;
+        }
+
+        .arrow-button:hover {
+            background: #3498db;
+            color: white;
+            transform: scale(1.1);
+        }
+
+        .arrow-button:active {
+            transform: scale(0.95);
+        }
+
+        .arrow-button:disabled {
+            border-color: #ccc;
+            color: #ccc;
+            cursor: not-allowed;
+            background: #f8f9fa;
+        }
+
+        .arrow-button.up {
+            margin-bottom: 2px;
+        }
+
+        .arrow-button.down {
+            margin-top: 2px;
+        }
+
+        .question-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .question-number {
+            background: #3498db;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            margin-right: 10px;
+        }
+
+        .question-content {
+            flex: 1;
+            display: flex;
+            align-items: center;
+        }
+
+        .question-text {
+            flex: 1;
+            padding: 5px;
+            font-size: 1.1em;
+            color: #2c3e50;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            cursor: text;
+        }
+
+        .question-text:hover {
+            border-color: #bdc3c7;
+            background: white;
+        }
+
+        .question-text.editing {
+            border-color: #3498db;
+            background: white;
+            box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
+        }
+
+        .options-container {
+            margin-left: 30px;
+            border-left: 2px solid #ecf0f1;
+            padding-left: 15px;
+        }
+
+        .option-item {
+            background: #f8f9fa;
+            border-left: 3px solid #2ecc71;
+            padding: 10px;
+            margin: 8px 0;
+            display: flex;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .option-item:hover {
+            background: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .option-content {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 5px;
+        }
+
+        .option-order-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            margin-right: 8px;
+        }
+
+        .option-text {
+            flex: 1;
+            padding: 5px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            cursor: text;
+            margin-right: 10px;
+        }
+
+        .option-text:hover {
+            border-color: #bdc3c7;
+            background: white;
+        }
+
+        .option-text.editing {
+            border-color: #2ecc71;
+            background: white;
+            box-shadow: 0 0 5px rgba(46, 204, 113, 0.3);
+        }
+
+        .destination-selector {
+            margin: 0 10px;
+        }
+
+        .destination-dropdown {
+            padding: 6px 10px;
+            border: 1px solid #bdc3c7;
+            border-radius: 4px;
+            background: white;
+            color: #2c3e50;
+            font-size: 0.9em;
+            min-width: 200px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .destination-dropdown:hover {
+            border-color: #3498db;
+        }
+
+        .destination-dropdown:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        }
+
+        .destination-dropdown optgroup {
+            font-weight: 600;
+            color: #7f8c8d;
+        }
+
+        .destination-dropdown option {
+            padding: 5px;
+            color: #2c3e50;
+        }
+
+        .drag-handle {
+            cursor: move;
+            padding: 5px;
+            margin-right: 5px;
+            color: #95a5a6;
+            transition: all 0.3s ease;
+        }
+
+        .drag-handle:hover {
+            color: #2c3e50;
+        }
+
+        .question-item.dragging {
+            opacity: 0.7;
+            background: #f1f8ff;
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.3);
+            border: 2px dashed #3498db;
+        }
+
+        .question-item.drag-over {
+            border: 2px solid #3498db;
+            padding-top: 20px;
+            margin-top: 10px;
+            position: relative;
+        }
+
+        .question-item.drag-over::before {
+            content: "Drop here";
+            position: absolute;
+            top: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            color: #3498db;
+        }
+
+        .option-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .option-actions button {
+            background: transparent;
+            border: none;
+            color: #7f8c8d;
+            padding: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-radius: 4px;
+        }
+
+        .option-actions button:hover {
+            background: #ecf0f1;
+            color: #2c3e50;
+        }
+
+        .add-option-btn {
+            background: transparent;
+            border: 2px dashed #bdc3c7;
+            color: #7f8c8d;
+            padding: 8px 15px;
+            margin-left: 30px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .add-option-btn:hover {
+            border-color: #2ecc71;
+            color: #2ecc71;
+            background: #f8fff9;
+        }
+
+        .question-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .question-actions button {
+            background: transparent;
+            border: none;
+            color: #7f8c8d;
+            padding: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-radius: 4px;
+        }
+
+        .question-actions button:hover {
+            background: #ecf0f1;
+            color: #2c3e50;
+        }
+
+        /* D3 Tree Styles */
+        .tree-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
+        .tree-svg {
+            width: 100%;
+            height: 800px;
+            border: 1px solid #e9ecef;
+            border-radius: 5px;
+        }
+
+        .node circle {
+            fill: #3498db;
+            stroke: #2980b9;
+            stroke-width: 2px;
+            cursor: pointer;
+        }
+
+        .node circle:hover {
+            fill: #2ecc71;
+            stroke: #27ae60;
+        }
+
+        .node text {
+            font: 12px 'Segoe UI', sans-serif;
+                    fill: #2c3e50;
+            text-anchor: middle;
+            pointer-events: none;
+        }
+
+        .link {
+            fill: none;
+            stroke: #bdc3c7;
+            stroke-width: 2px;
+        }
+
+        .link:hover {
+            stroke: #3498db;
+            stroke-width: 3px;
+        }
+
+        .node.question circle {
+            fill: #e74c3c;
+            stroke: #c0392b;
+        }
+
+        .node.question circle:hover {
+            fill: #f39c12;
+            stroke: #e67e22;
+        }
+
+        .node.result circle {
+            fill: #27ae60;
+            stroke: #229954;
+        }
+
+        .node.result circle:hover {
+            fill: #2ecc71;
+            stroke: #27ae60;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            pointer-events: none;
+            font-size: 12px;
+            z-index: 1000;
+        }
+
+        .tree-controls {
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .tree-controls button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 0 5px;
+            font-size: 0.9rem;
+        }
+
+        .tree-controls button:hover {
+            background: #2980b9;
+        }
+
+        .tree-controls button.active {
+            background: #e74c3c;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 15px;
+            }
+            
+            .header {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .decision-tree-container {
+                padding: 20px;
+            }
+            
+            .options-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="nav-bar" style="max-width: 1200px; margin: 0 auto 20px; display: flex; gap: 16px; padding: 12px 24px; background: rgba(255,255,255,0.95); border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+        <a href="/dashboard" style="color: #2c3e50; text-decoration: none; font-weight: 600; padding: 8px 16px; border-radius: 6px;">📈 Dashboard</a>
+        <a href="/decision-tree" class="active" style="background: #3498db; color: white; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: 600;">🌲 Decision Tree</a>
+        <a href="/trade-ideas" style="color: #2c3e50; text-decoration: none; font-weight: 600; padding: 8px 16px; border-radius: 6px;">💡 Trade Ideas</a>
+        <a href="/fundamentals" style="color: #2c3e50; text-decoration: none; font-weight: 600; padding: 8px 16px; border-radius: 6px;">📊 Fundamentals</a>
+        <a href="/backtest" style="color: #2c3e50; text-decoration: none; font-weight: 600; padding: 8px 16px; border-radius: 6px;">📉 Backtest</a>
+        <a href="/credentials" style="color: #2c3e50; text-decoration: none; font-weight: 600; padding: 8px 16px; border-radius: 6px;">🔐 Credentials</a>
+    </nav>
+    <div class="container">
+        <div class="header">
+            <h1>Stock Options Decision Tree</h1>
+            <p>Answer a few questions to get personalized options trading recommendations</p>
+        </div>
+        
+        <div class="decision-tree-container">
+            <div class="admin-controls">
+                <button class="admin-toggle" id="adminToggleBtn">Admin Mode</button>
+                <button class="debug-btn" id="debugBtn">Debug</button>
+                <button class="tree-toggle" id="treeToggleBtn">Tree View</button>
+                <button class="inspect-toggle" id="inspectToggleBtn">Inspect Mode</button>
+                <button class="test-btn" id="testBtn" style="background: #27ae60; margin-left: 10px;">Test JS</button>
+            </div>
+            
+            <div id="adminPanel" style="display: none;" class="admin-panel">
+                <h3>Admin Panel - Manage Decision Tree</h3>
+                <div class="admin-buttons">
+                    <button id="addQuestionBtn">Add Question</button>
+                    <button id="saveTreeBtn">Save Tree</button>
+                    <button id="loadTreeBtn">Load Tree</button>
+                </div>
+                <div id="questionsList">
+                    <!-- Questions will be listed here -->
+                </div>
+            </div>
+            
+            <div id="treeContainer" style="display: none;" class="tree-container">
+                <div class="tree-controls">
+                    <button id="resetZoomBtn">Reset Zoom</button>
+                    <button id="toggleLayoutBtn">Toggle Layout</button>
+                    <button id="exportTreeBtn">Export Tree</button>
+                </div>
+                <svg class="tree-svg" id="treeSvg"></svg>
+            </div>
+            
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            
+            <div id="questionContainer">
+                <!-- Questions will be dynamically loaded here -->
+            </div>
+            
+            <div class="result-card" id="resultCard">
+                <div class="result-title" id="resultTitle"></div>
+                <div class="result-description" id="resultDescription"></div>
+                <div class="result-actions">
+                    <button class="action-button" id="restartTreeBtn">Start Over</button>
+                    <button class="action-button" id="saveResultsBtn">Save Results</button>
+                </div>
+            </div>
+            
+            <div class="navigation">
+                <button class="nav-button" id="prevButton" disabled>Previous</button>
+                <button class="nav-button primary" id="nextButton" disabled>Next</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Decision tree data structure
+        let decisionTree = {
+            questions: [
+                {
+                    id: 1,
+                    question: "What is your primary investment goal?",
+                    options: [
+                        { id: "income", text: "Generate regular income", nextQuestion: 2 },
+                        { id: "growth", text: "Capital appreciation", nextQuestion: 3 },
+                        { id: "hedge", text: "Hedge existing positions", nextQuestion: 4 },
+                        { id: "speculation", text: "Speculative trading", nextQuestion: 5 }
+                    ]
+                },
+                {
+                    id: 2,
+                    question: "What's your risk tolerance for income generation?",
+                    options: [
+                        { id: "conservative", text: "Conservative - steady, predictable income", result: "covered_calls" },
+                        { id: "moderate", text: "Moderate - some risk for higher income", result: "cash_secured_puts" },
+                        { id: "aggressive", text: "Aggressive - maximum income potential", result: "naked_puts" }
+                    ]
+                },
+                {
+                    id: 3,
+                    question: "How do you view the market direction?",
+                    options: [
+                        { id: "bullish", text: "Bullish - expect prices to rise", nextQuestion: 6 },
+                        { id: "bearish", text: "Bearish - expect prices to fall", nextQuestion: 7 },
+                        { id: "neutral", text: "Neutral - expect sideways movement", nextQuestion: 8 }
+                    ]
+                },
+                {
+                    id: 4,
+                    question: "What type of hedge do you need?",
+                    options: [
+                        { id: "downside", text: "Protect against downside risk", result: "protective_puts" },
+                        { id: "upside", text: "Limit upside exposure", result: "covered_calls" },
+                        { id: "volatility", text: "Hedge against volatility", result: "straddles" }
+                    ]
+                },
+                {
+                    id: 5,
+                    question: "What's your speculation timeframe?",
+                    options: [
+                        { id: "short", text: "Short-term (days to weeks)", result: "day_trading_options" },
+                        { id: "medium", text: "Medium-term (weeks to months)", result: "swing_trading" },
+                        { id: "long", text: "Long-term (months to years)", result: "leaps" }
+                    ]
+                },
+                {
+                    id: 6,
+                    question: "How confident are you in the bullish move?",
+                    options: [
+                        { id: "very", text: "Very confident - strong conviction", result: "long_calls" },
+                        { id: "moderate", text: "Moderately confident", result: "bull_call_spreads" },
+                        { id: "cautious", text: "Cautiously optimistic", result: "covered_calls" }
+                    ]
+                },
+                {
+                    id: 7,
+                    question: "How aggressive do you want to be with bearish plays?",
+                    options: [
+                        { id: "aggressive", text: "Very aggressive - maximum profit", result: "long_puts" },
+                        { id: "moderate", text: "Moderate - balanced approach", result: "bear_put_spreads" },
+                        { id: "conservative", text: "Conservative - limited risk", result: "protective_puts" }
+                    ]
+                },
+                {
+                    id: 8,
+                    question: "What's your preferred neutral strategy?",
+                    options: [
+                        { id: "income", text: "Generate income from sideways movement", result: "iron_condors" },
+                        { id: "volatility", text: "Profit from volatility changes", result: "straddles" },
+                        { id: "time", text: "Benefit from time decay", result: "credit_spreads" }
+                    ]
+                }
+            ],
+            results: {
+                covered_calls: {
+                    title: "Covered Calls Strategy",
+                    description: "Sell call options against stocks you own. This strategy generates income while providing some downside protection. Best for: Income generation with moderate risk tolerance."
+                },
+                cash_secured_puts: {
+                    title: "Cash-Secured Puts Strategy",
+                    description: "Sell put options with cash set aside to buy the stock if assigned. This strategy can generate income and potentially acquire stocks at lower prices. Best for: Income generation with moderate risk."
+                },
+                naked_puts: {
+                    title: "Naked Puts Strategy",
+                    description: "Sell put options without owning the underlying stock. High income potential but significant risk if the stock falls. Best for: Experienced traders seeking maximum income."
+                },
+                protective_puts: {
+                    title: "Protective Puts Strategy",
+                    description: "Buy put options to protect existing long positions. Provides insurance against downside risk while maintaining upside potential. Best for: Protecting long-term holdings."
+                },
+                straddles: {
+                    title: "Long Straddles Strategy",
+                    description: "Buy both call and put options with the same strike and expiration. Profits from significant moves in either direction. Best for: High volatility expectations."
+                },
+                day_trading_options: {
+                    title: "Day Trading Options",
+                    description: "Buy and sell options within the same trading day. Requires active monitoring and quick decision-making. Best for: Experienced traders with time to monitor markets."
+                },
+                swing_trading: {
+                    title: "Swing Trading Options",
+                    description: "Hold options positions for several days to weeks, capitalizing on short-term price movements. Best for: Traders with moderate time availability."
+                },
+                leaps: {
+                    title: "LEAPS (Long-term Options)",
+                    description: "Buy long-term options (1+ years) for leveraged exposure to stock movements. Best for: Long-term directional plays with limited capital."
+                },
+                long_calls: {
+                    title: "Long Calls Strategy",
+                    description: "Buy call options to profit from upward price movements. Unlimited profit potential with limited risk. Best for: Strong bullish convictions."
+                },
+                bull_call_spreads: {
+                    title: "Bull Call Spreads",
+                    description: "Buy a call and sell a higher strike call. Reduces cost while limiting profit potential. Best for: Moderate bullish expectations."
+                },
+                long_puts: {
+                    title: "Long Puts Strategy",
+                    description: "Buy put options to profit from downward price movements. Best for: Strong bearish convictions with high risk tolerance."
+                },
+                bear_put_spreads: {
+                    title: "Bear Put Spreads",
+                    description: "Buy a put and sell a lower strike put. Reduces cost while limiting profit potential. Best for: Moderate bearish expectations."
+                },
+                iron_condors: {
+                    title: "Iron Condors Strategy",
+                    description: "Sell both a call spread and put spread with the same expiration. Profits from low volatility and time decay. Best for: Neutral market outlook with income focus."
+                },
+                credit_spreads: {
+                    title: "Credit Spreads Strategy",
+                    description: "Sell options and buy options with different strikes to collect premium. Profits from time decay and limited price movement. Best for: Income generation in neutral markets."
+                }
+            }
+        };
+
+        let currentQuestionIndex = 0;
+        let answers = {};
+        let currentQuestion = null;
+        let treeData = null;
+        let treeLayout = 'horizontal'; // 'horizontal' or 'vertical'
+
+        function initializeTree() {
+            currentQuestionIndex = 0;
+            answers = {};
+            showQuestion(0);
+            updateProgress();
+            updateNavigation();
+        }
+
+        function showQuestion(index) {
+            currentQuestion = decisionTree.questions[index];
+            const container = document.getElementById('questionContainer');
+            
+            container.innerHTML = `
+                <div class="question-card">
+                    <div class="question-title">${currentQuestion.question}</div>
+                    <div class="options-container">
+                        ${currentQuestion.options.map(option => `
+                            <button class="option-button" onclick="selectOption('${option.id}', ${option.nextQuestion || 'null'}, '${option.result || ''}')">
+                                ${option.text}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectOption(optionId, nextQuestion, result) {
+            // Remove previous selections
+            document.querySelectorAll('.option-button').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            
+            // Mark current selection
+            event.target.classList.add('selected');
+            
+            // Store answer
+            answers[currentQuestion.id] = optionId;
+            
+            if (result) {
+                // Show result
+                showResult(result);
+            } else if (nextQuestion) {
+                // Move to next question
+                setTimeout(() => {
+                    const nextIndex = decisionTree.questions.findIndex(q => q.id === nextQuestion);
+                    if (nextIndex !== -1) {
+                        currentQuestionIndex = nextIndex;
+                        showQuestion(nextIndex);
+                        updateProgress();
+                        updateNavigation();
+                    }
+                }, 500);
+            }
+        }
+
+        function showResult(resultKey) {
+            const result = decisionTree.results[resultKey];
+            if (!result) return;
+            
+            document.getElementById('resultTitle').textContent = result.title;
+            document.getElementById('resultDescription').textContent = result.description;
+            document.getElementById('resultCard').classList.add('show');
+            document.getElementById('questionContainer').classList.add('hidden');
+            document.querySelector('.navigation').classList.add('hidden');
+            
+            // Update progress to 100%
+            document.getElementById('progressFill').style.width = '100%';
+        }
+
+        function updateProgress() {
+            const totalQuestions = decisionTree.questions.length;
+            const progress = ((currentQuestionIndex + 1) / totalQuestions) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+        }
+
+        function updateNavigation() {
+            const prevButton = document.getElementById('prevButton');
+            const nextButton = document.getElementById('nextButton');
+            
+            prevButton.disabled = currentQuestionIndex === 0;
+            nextButton.disabled = !answers[currentQuestion.id];
+        }
+
+        function nextQuestion() {
+            if (currentQuestionIndex < decisionTree.questions.length - 1) {
+                currentQuestionIndex++;
+                showQuestion(currentQuestionIndex);
+                updateProgress();
+                updateNavigation();
+            }
+        }
+
+        function previousQuestion() {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                showQuestion(currentQuestionIndex);
+                updateProgress();
+                updateNavigation();
+            }
+        }
+
+        function restartTree() {
+            document.getElementById('resultCard').classList.remove('show');
+            document.getElementById('questionContainer').classList.remove('hidden');
+            document.querySelector('.navigation').classList.remove('hidden');
+            initializeTree();
+        }
+
+        async function saveResults() {
+            const results = {
+                answers: answers,
+                timestamp: new Date().toISOString(),
+                result: document.getElementById('resultTitle').textContent
+            };
+            
+            try {
+                const response = await fetch('/api/save-decision-tree-results', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(results)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert('Results saved successfully!');
+                } else {
+                    alert('Failed to save results. Please try again.');
+                }
+            } catch (error) {
+                console.error('Error saving results:', error);
+                alert('Error saving results. Please check your connection and try again.');
+            }
+        }
+
+        // Debug function to check if everything is working
+        function debugTree() {
+            console.log('debugTree called');
+            console.log('Decision tree data:', decisionTree);
+            console.log('Current question index:', currentQuestionIndex);
+            console.log('Current question:', currentQuestion);
+            console.log('Answers:', answers);
+            alert('Debug info logged to console. Check browser developer tools (F12)');
+        }
+
+        let inspectMode = false;
+        const tooltip = document.createElement('div');
+        tooltip.className = 'element-tooltip';
+        tooltip.style.display = 'none';
+        document.body.appendChild(tooltip);
+
+        function toggleInspectMode() {
+            inspectMode = !inspectMode;
+            const button = document.getElementById('inspectToggleBtn');
+            button.classList.toggle('active');
+
+            if (inspectMode) {
+                document.addEventListener('mouseover', handleInspectHover, true);
+                document.addEventListener('mouseout', handleInspectOut, true);
+                document.addEventListener('mousemove', updateTooltipPosition, true);
+            } else {
+                document.removeEventListener('mouseover', handleInspectHover, true);
+                document.removeEventListener('mouseout', handleInspectOut, true);
+                document.removeEventListener('mousemove', updateTooltipPosition, true);
+                tooltip.style.display = 'none';
+                document.querySelectorAll('.inspect-highlight').forEach(el => 
+                    el.classList.remove('inspect-highlight')
+                );
+            }
+        }
+
+        function handleInspectHover(event) {
+            if (!inspectMode) return;
+            
+            const target = event.target;
+            if (target === tooltip) return;
+
+            target.classList.add('inspect-highlight');
+            
+            let info = [];
+            
+            // Element type and class
+            info.push(`Type: ${target.tagName.toLowerCase()}`);
+            if (target.id) info.push(`ID: ${target.id}`);
+            if (target.className) info.push(`Classes: ${target.className}`);
+            
+            // Data attributes
+            const dataAttrs = {};
+            for (let attr of target.attributes) {
+                if (attr.name.startsWith('data-')) {
+                    dataAttrs[attr.name] = attr.value;
+                }
+            }
+            if (Object.keys(dataAttrs).length > 0) {
+                info.push('Data Attributes:');
+                for (let [key, value] of Object.entries(dataAttrs)) {
+                    info.push(`  ${key}: ${value}`);
+                }
+            }
+            
+            // Content type
+            if (target.contentEditable === 'true') {
+                info.push('Editable: Yes');
+            }
+            if (target.draggable) {
+                info.push('Draggable: Yes');
+            }
+
+            tooltip.textContent = info.join('\\n');
+            tooltip.style.display = 'block';
+            updateTooltipPosition(event);
+        }
+
+        function handleInspectOut(event) {
+            if (!inspectMode) return;
+            
+            const target = event.target;
+            if (target === tooltip) return;
+            
+            target.classList.remove('inspect-highlight');
+        }
+
+        function updateTooltipPosition(event) {
+            if (!inspectMode) return;
+            
+            const padding = 15;
+            const tooltipWidth = tooltip.offsetWidth;
+            const tooltipHeight = tooltip.offsetHeight;
+            
+            let x = event.pageX + padding;
+            let y = event.pageY + padding;
+            
+            // Keep tooltip within viewport
+            if (x + tooltipWidth > window.innerWidth) {
+                x = event.pageX - tooltipWidth - padding;
+            }
+            if (y + tooltipHeight > window.innerHeight) {
+                y = event.pageY - tooltipHeight - padding;
+            }
+            
+            tooltip.style.left = x + 'px';
+            tooltip.style.top = y + 'px';
+        }
+
+        // Admin functions for managing the decision tree
+        function toggleAdminMode() {
+            console.log('toggleAdminMode called');
+            const adminPanel = document.getElementById('adminPanel');
+            console.log('adminPanel found:', adminPanel);
+            if (adminPanel.style.display === 'none' || adminPanel.style.display === '') {
+                adminPanel.style.display = 'block';
+                console.log('Admin panel shown');
+                // Make sure questions list is updated when admin panel is shown
+                updateQuestionsList();
+            } else {
+                adminPanel.style.display = 'none';
+                console.log('Admin panel hidden');
+            }
+        }
+
+        async function addQuestion() {
+            const questionText = prompt('Enter the new question:');
+            if (!questionText) return;
+
+            const newId = Math.max(...decisionTree.questions.map(q => q.id)) + 1;
+            const newQuestion = {
+                id: newId,
+                question: questionText,
+                options: []
+            };
+
+            try {
+                const response = await fetch('/api/decision-tree/questions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        treeId: 1,
+                        question: newQuestion
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    decisionTree.questions.push(newQuestion);
+                    console.log('Added new question:', newQuestion);
+                    updateQuestionsList();
+                    // Refresh tree if it's visible
+                    if (document.getElementById('treeContainer').style.display !== 'none') {
+                        createTreeVisualization();
+                    }
+                    alert('Question added! You can now add options to it.');
+                } else {
+                    alert('Failed to add question. Please try again.');
+                }
+            } catch (error) {
+                console.error('Error adding question:', error);
+                alert('Error adding question. Please check your connection and try again.');
+            }
+        }
+
+        async function addOption(questionId) {
+            try {
+                // First find the question in the current state
+                const question = decisionTree.questions.find(q => q.id === questionId);
+                if (!question) {
+                    console.error('Cannot find question:', questionId);
+                    throw new Error('Question not found');
+                }
+
+                // Generate a unique option ID
+                const optionId = 'option_' + Date.now();
+                
+                // Create new option with default values
+                const newOption = {
+                    id: optionId,
+                    text: 'New Option',
+                    nextQuestion: null
+                };
+
+                // Add the option to the question's options array first
+                if (!question.options) {
+                    question.options = [];
+                }
+                question.options.push(newOption);
+
+                try {
+                    // Update the UI first for immediate feedback
+                    updateQuestionsList();
+
+                    // Save to the server
+                    const response = await fetch(`/api/decision-tree/questions/${questionId}/options`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            treeId: 1,
+                            option: newOption
+                        })
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error('Failed to add option');
+                    }
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        console.log('Added new option:', newOption);
+                        
+                        // Update the UI again to ensure consistency
+                        
+                        // Focus the new option's text for immediate editing
+                        setTimeout(() => {
+                            const newOptionElement = document.querySelector(`[data-option-id="${optionId}"] .option-text`);
+                            if (newOptionElement) {
+                                newOptionElement.focus();
+                            }
+                        }, 100);
+                    } else {
+                        throw new Error(data.message || 'Failed to add option');
+                    }
+                } catch (error) {
+                    console.error('Error adding option:', error);
+                    alert('Error adding option: ' + error.message);
+                }
+            } catch (error) {
+                console.error('Error in addOption:', error);
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function deleteQuestion(questionId) {
+            if (confirm('Are you sure you want to delete this question?')) {
+                try {
+                    const response = await fetch(`/api/decision-tree/questions/${questionId}?treeId=1`, {
+                        method: 'DELETE'
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        decisionTree.questions = decisionTree.questions.filter(q => q.id !== questionId);
+                        console.log('Deleted question:', questionId);
+                        updateQuestionsList();
+                        // Refresh tree if it's visible
+                        if (document.getElementById('treeContainer').style.display !== 'none') {
+                            createTreeVisualization();
+                        }
+                        alert('Question deleted!');
+                    } else {
+                        alert('Failed to delete question. Please try again.');
+                    }
+                } catch (error) {
+                    console.error('Error deleting question:', error);
+                    alert('Error deleting question. Please check your connection and try again.');
+                }
+            }
+        }
+
+        async function deleteOption(questionId, optionId) {
+            const question = decisionTree.questions.find(q => q.id === questionId);
+            if (!question) return;
+
+            if (confirm('Are you sure you want to delete this option?')) {
+                try {
+                    const response = await fetch(`/api/decision-tree/questions/${questionId}/options/${optionId}?treeId=1`, {
+                        method: 'DELETE'
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        question.options = question.options.filter(o => o.id !== optionId);
+                        console.log('Deleted option:', optionId);
+                        updateQuestionsList();
+                        // Refresh tree if it's visible
+                        if (document.getElementById('treeContainer').style.display !== 'none') {
+                            createTreeVisualization();
+                        }
+                        alert('Option deleted!');
+                    } else {
+                        alert('Failed to delete option. Please try again.');
+                    }
+                } catch (error) {
+                    console.error('Error deleting option:', error);
+                    alert('Error deleting option. Please check your connection and try again.');
+                }
+            }
+        }
+
+        async function saveTree() {
+            try {
+                const response = await fetch('/api/decision-tree', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        treeId: 1,
+                        decisionTree: decisionTree
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert('Decision tree saved to database!');
+                } else {
+                    alert('Failed to save decision tree. Please try again.');
+                }
+            } catch (error) {
+                console.error('Error saving decision tree:', error);
+                alert('Error saving decision tree. Please check your connection and try again.');
+            }
+        }
+
+        async function loadTree() {
+            try {
+                const response = await fetch('/api/decision-tree?treeId=1');
+                const data = await response.json();
+                
+                if (data.success && data.data) {
+                    // Merge new data with existing structure
+                    if (data.data.questions) {
+                        decisionTree.questions = data.data.questions;
+                    }
+                    if (data.data.results) {
+                        decisionTree.results = data.data.results;
+                    }
+                    console.log('Decision tree loaded from database:', decisionTree);
+                    initializeTree();
+                    updateQuestionsList();
+                } else {
+                    console.log('Failed to load decision tree from database, using default');
+                    throw new Error('Database load failed');
+                }
+            } catch (error) {
+                console.error('Error loading decision tree:', error);
+                // Don't throw error, just log it and continue with current state
+            }
+        }
+
+        async function editQuestion(questionId, newText) {
+            const question = decisionTree.questions.find(q => q.id === questionId);
+            if (!question) {
+                console.error('Question not found:', questionId);
+                return;
+            }
+
+            if (newText && newText !== question.question) {
+                try {
+                    console.log('Sending edit request for question:', questionId, 'New text:', newText);
+                    const response = await fetch(`/api/decision-tree/questions/${questionId}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            treeId: 1,
+                            question: { 
+                                id: questionId,
+                                question: newText 
+                            }
+                        })
+                    });
+                    
+                    console.log('Edit response status:', response.status);
+                    const data = await response.json();
+                    console.log('Edit response data:', data);
+                    
+                    if (data.success) {
+                        question.question = newText;
+                        console.log('Updated question in memory:', question);
+                        
+                        // Reload the entire tree to ensure we have the latest data
+                        try {
+                            const reloadResponse = await fetch('/api/decision-tree?treeId=1');
+                            const reloadData = await reloadResponse.json();
+                            if (reloadData.success) {
+                                console.log('Reloaded tree data:', reloadData);
+                                // Properly update the decision tree with new data
+                                decisionTree.questions = reloadData.data.questions;
+                                decisionTree.results = reloadData.data.results;
+                                console.log('Updated decision tree:', decisionTree);
+                            }
+                        } catch (reloadError) {
+                            console.error('Error reloading tree:', reloadError);
+                        }
+                        
+                        // Force UI update
+                        updateQuestionsList();
+                        showQuestion(currentQuestionIndex);
+                        // Refresh tree if it's visible
+                        if (document.getElementById('treeContainer').style.display !== 'none') {
+                            createTreeVisualization();
+                        }
+                        alert('Question updated!');
+                    } else {
+                        console.error('Failed to update question:', data);
+                        alert('Failed to update question: ' + (data.message || 'Please try again.'));
+                    }
+                } catch (error) {
+                    console.error('Error updating question:', error);
+                    alert('Error updating question. Please check your connection and try again.');
+                }
+            }
+        }
+
+        async function moveOptionUp(questionId, optionId) {
+            try {
+                const question = decisionTree.questions.find(q => q.id === questionId);
+                if (!question) throw new Error('Question not found');
+
+                const optionIndex = question.options.findIndex(o => o.id === optionId);
+                if (optionIndex <= 0) return; // Already at the top
+
+                // Swap with previous option
+                const temp = question.options[optionIndex];
+                question.options[optionIndex] = question.options[optionIndex - 1];
+                question.options[optionIndex - 1] = temp;
+
+                // Update in database
+                await saveTree();
+                
+                // Visual feedback
+                const optionElement = document.querySelector(`[data-option-id="${optionId}"]`);
+                if (optionElement) {
+                    optionElement.style.backgroundColor = '#e1f0ff';
+                    setTimeout(() => {
+                        optionElement.style.backgroundColor = '';
+                    }, 500);
+                }
+
+                updateQuestionsList();
+            } catch (error) {
+                console.error('Error moving option up:', error);
+                alert('Failed to move option up: ' + error.message);
+            }
+        }
+
+        async function moveOptionDown(questionId, optionId) {
+            try {
+                const question = decisionTree.questions.find(q => q.id === questionId);
+                if (!question) throw new Error('Question not found');
+
+                const optionIndex = question.options.findIndex(o => o.id === optionId);
+                if (optionIndex === -1 || optionIndex >= question.options.length - 1) return;
+
+                // Swap with next option
+                const temp = question.options[optionIndex];
+                question.options[optionIndex] = question.options[optionIndex + 1];
+                question.options[optionIndex + 1] = temp;
+
+                // Update in database
+                await saveTree();
+                
+                // Visual feedback
+                const optionElement = document.querySelector(`[data-option-id="${optionId}"]`);
+                if (optionElement) {
+                    optionElement.style.backgroundColor = '#e1f0ff';
+                    setTimeout(() => {
+                        optionElement.style.backgroundColor = '';
+                    }, 500);
+                }
+
+                updateQuestionsList();
+            } catch (error) {
+                console.error('Error moving option down:', error);
+                alert('Failed to move option down: ' + error.message);
+            }
+        }
+
+        async function editOption(questionId, optionId) {
+            const question = decisionTree.questions.find(q => q.id === questionId);
+            if (!question) return;
+
+            const option = question.options.find(o => o.id === optionId);
+            if (!option) return;
+
+            // Ask if they want to change the destination
+            const currentDest = option.nextQuestion ? `Q${option.nextQuestion}` : option.result;
+            const newDest = prompt(`Edit destination (current: ${currentDest}):`, currentDest);
+            
+            if (newDest && newDest !== currentDest) {
+                if (newDest.startsWith('Q')) {
+                    // It's a question reference
+                    const questionNum = parseInt(newDest.substring(1));
+                    if (!isNaN(questionNum)) {
+                        option.nextQuestion = questionNum;
+                        delete option.result;
+                    }
+                } else {
+                    // It's a result
+                    option.result = newDest;
+                    delete option.nextQuestion;
+                }
+            }
+
+            try {
+                const response = await fetch(`/api/decision-tree/questions/${questionId}/options/${optionId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        treeId: 1,
+                        option: option
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    console.log('Updated option:', option);
+                    updateQuestionsList();
+                    // Refresh tree if it's visible
+                    if (document.getElementById('treeContainer').style.display !== 'none') {
+                        createTreeVisualization();
+                    }
+                    alert('Option updated!');
+                } else {
+                    alert('Failed to update option. Please try again.');
+                }
+            } catch (error) {
+                console.error('Error updating option:', error);
+                alert('Error updating option. Please check your connection and try again.');
+            }
+        }
+
+        function updateQuestionsList() {
+            console.log('Updating questions list with:', decisionTree.questions);
+            const container = document.getElementById('questionsList');
+            
+            // Clear existing content
+            container.innerHTML = '';
+            
+            // Add each question
+            decisionTree.questions.forEach(question => {
+                const questionDiv = document.createElement('div');
+                questionDiv.className = 'question-item';
+                questionDiv.setAttribute('data-question-id', question.id);
+                questionDiv.setAttribute('draggable', 'true');
+                questionDiv.innerHTML = `
+                    <div class="question-header">
+                        <div class="order-controls">
+                            <div class="direction-arrows">
+                                <button class="arrow-button up" onclick="moveQuestionUp(${question.id})" title="Move Up">▲</button>
+                                <button class="arrow-button down" onclick="moveQuestionDown(${question.id})" title="Move Down">▼</button>
+                            </div>
+                        </div>
+                        <span class="question-number">Q${question.id}</span>
+                        <div class="question-content">
+                            <div class="question-text" 
+                                 contenteditable="true" 
+                                 data-question-id="${question.id}"
+                                 onfocus="this.classList.add('editing')"
+                                 onblur="this.classList.remove('editing')">${question.question}</div>
+                            <div class="question-actions">
+                                <button class="delete-question-btn" data-question-id="${question.id}" title="Delete Question">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="options-container">
+                        ${question.options.map((option, index) => `
+                            <div class="option-item" data-question-id="${question.id}" data-option-id="${option.id}" draggable="true">
+                                <div class="option-content">
+                                    <div class="option-order-controls">
+                                        <button class="arrow-button up" 
+                                                onclick="moveOptionUp(${question.id}, '${option.id}')" 
+                                                title="Move Up"
+                                                ${index === 0 ? 'disabled' : ''}>▲</button>
+                                        <button class="arrow-button down" 
+                                                onclick="moveOptionDown(${question.id}, '${option.id}')" 
+                                                title="Move Down"
+                                                ${index === question.options.length - 1 ? 'disabled' : ''}>▼</button>
+                                    </div>
+                                    <div class="option-text" 
+                                         contenteditable="true" 
+                                         data-question-id="${question.id}" 
+                                         data-option-id="${option.id}"
+                                         onfocus="this.classList.add('editing')"
+                                         onblur="this.classList.remove('editing')">${option.text}</div>
+                                    <div class="destination-selector">
+                                        <select class="destination-dropdown" 
+                                                data-question-id="${question.id}" 
+                                                data-option-id="${option.id}"
+                                                onchange="handleDestinationChange(this)">
+                                            <option value="">Select destination...</option>
+                                            <optgroup label="Questions">
+                                                ${decisionTree.questions.map(q => 
+                                                    `<option value="Q${q.id}" 
+                                                            ${option.nextQuestion === q.id ? 'selected' : ''}>
+                                                        Q${q.id}: ${q.question.substring(0, 30)}${q.question.length > 30 ? '...' : ''}
+                                                    </option>`
+                                                ).join('')}
+                                            </optgroup>
+                                            <optgroup label="Results">
+                                                ${Object.entries(decisionTree.results).map(([key, value]) => 
+                                                    `<option value="${key}" 
+                                                            ${option.result === key ? 'selected' : ''}>
+                                                        ${value.title}
+                                                    </option>`
+                                                ).join('')}
+                                            </optgroup>
+                                        </select>
+                                    </div>
+                                    <div class="option-actions">
+                                        <button class="delete-option-btn" 
+                                                data-question-id="${question.id}" 
+                                                data-option-id="${option.id}"
+                                                title="Delete Option">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                        <button class="add-option-btn" onclick="addOption(${question.id})">
+                            <i class="fas fa-plus"></i> Add Option
+                        </button>
+                    </div>
+                `;
+                
+                container.appendChild(questionDiv);
+            });
+
+            // Add Font Awesome for icons if not already added
+            if (!document.querySelector('link[href*="font-awesome"]')) {
+                const fontAwesome = document.createElement('link');
+                fontAwesome.rel = 'stylesheet';
+                fontAwesome.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css';
+                document.head.appendChild(fontAwesome);
+            }
+            
+            setupOutlineEventListeners();
+            updateProgress();
+            
+            console.log('Questions list updated');
+        }
+
+        async function updateQuestionOrder(questionId, newDisplayOrder) {
+            console.log('Updating question order:', { questionId, newDisplayOrder });
+            
+            if (isNaN(questionId) || isNaN(newDisplayOrder)) {
+                console.error('Invalid parameters:', { questionId, newDisplayOrder });
+                alert('Invalid question ID or order. Please try again.');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/decision-tree/questions/${questionId}/order`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        treeId: 1,
+                        displayOrder: newDisplayOrder
+                    })
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`Server error: ${response.status} - ${errorText}`);
+                }
+                
+                const data = await response.json();
+                if (data.success) {
+                    console.log('Order updated successfully:', data);
+                    await loadTree(); // Reload the entire tree to get the new order
+                } else {
+                    throw new Error(data.message || 'Failed to update question order');
+                }
+            } catch (error) {
+                console.error('Error updating question order:', error);
+                alert('Error updating question order: ' + error.message);
+            }
+        }
+
+        function setupDragAndDrop() {
+            const questions = document.querySelectorAll('.question-item');
+            
+            questions.forEach(question => {
+                const questionId = parseInt(question.getAttribute('data-question-id'));
+                if (isNaN(questionId)) {
+                    console.error('Invalid question ID:', question.getAttribute('data-question-id'));
+                    return;
+                }
+                
+                question.addEventListener('dragstart', (e) => {
+                    console.log('Drag start, question ID:', questionId);
+                    question.classList.add('dragging');
+                    // Store the dragged question ID
+                    e.dataTransfer.setData('text/plain', questionId.toString());
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+
+                question.addEventListener('dragend', () => {
+                    question.classList.remove('dragging');
+                    document.querySelectorAll('.question-item').forEach(item => {
+                        item.classList.remove('drag-over');
+                    });
+                });
+
+                question.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (!question.classList.contains('dragging')) {
+                        question.classList.add('drag-over');
+                    }
+                });
+
+                question.addEventListener('dragleave', (e) => {
+                    question.classList.remove('drag-over');
+                });
+
+                question.addEventListener('drop', async (e) => {
+                    e.preventDefault();
+                    question.classList.remove('drag-over');
+                    
+                    try {
+                        const draggedId = parseInt(e.dataTransfer.getData('text/plain'));
+                        const dropTargetId = questionId;
+                        
+                        console.log('Drop event:', { draggedId, dropTargetId });
+
+                        if (isNaN(draggedId) || isNaN(dropTargetId)) {
+                            console.error('Invalid IDs:', { draggedId, dropTargetId });
+                            return;
+                        }
+                        
+                        if (draggedId === dropTargetId) return;
+
+                        const questions = Array.from(document.querySelectorAll('.question-item'));
+                        const draggedElement = questions.find(q => 
+                            parseInt(q.getAttribute('data-question-id')) === draggedId
+                        );
+                        const dropTarget = questions.find(q => 
+                            parseInt(q.getAttribute('data-question-id')) === dropTargetId
+                        );
+
+                        if (!draggedElement || !dropTarget) {
+                            console.error('Could not find dragged or drop target elements');
+                            return;
+                        }
+
+                        const draggedIndex = questions.indexOf(draggedElement);
+                        const dropIndex = questions.indexOf(dropTarget);
+
+                        console.log('Updating order:', {
+                            draggedId,
+                            draggedIndex,
+                            dropTargetId,
+                            dropIndex
+                        });
+
+                        // Update the display order
+                        await updateQuestionOrder(draggedId, dropIndex + 1);
+                    } catch (error) {
+                        console.error('Error during drop:', error);
+                        alert('Error reordering questions. Please try again.');
+                    }
+                });
+            });
+        }
+
+        async function updateOption(questionId, optionId, optionData) {
+            console.log('Updating option:', { questionId, optionId, optionData });
+
+            try {
+                const response = await fetch(`/api/decision-tree/questions/${questionId}/options/${optionId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        treeId: 1,
+                        option: optionData
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`Server error: ${response.status} - ${errorText}`);
+                }
+
+                const data = await response.json();
+                if (!data.success) {
+                    throw new Error(data.message || 'Failed to update option');
+                }
+
+                return data;
+            } catch (error) {
+                console.error('Error in updateOption:', error);
+                throw error;
+            }
+        }
+
+        async function handleDestinationChange(selectElement) {
+            const questionId = parseInt(selectElement.dataset.questionId);
+            const optionId = selectElement.dataset.optionId;
+            const selectedValue = selectElement.value;
+
+            console.log('Handling destination change:', { questionId, optionId, selectedValue });
+
+            const question = decisionTree.questions.find(q => q.id === questionId);
+            if (!question) {
+                console.error('Question not found:', questionId);
+                alert('Error: Question not found');
+                return;
+            }
+
+            const option = question.options.find(o => o.id === optionId);
+            if (!option) {
+                console.error('Option not found:', { questionId, optionId });
+                alert('Error: Option not found');
+                return;
+            }
+
+            // Create a copy of the option for updating
+            const updatedOption = { ...option };
+
+            if (selectedValue.startsWith('Q')) {
+                const nextQuestionId = parseInt(selectedValue.substring(1));
+                updatedOption.nextQuestion = nextQuestionId;
+                delete updatedOption.result;
+            } else {
+                updatedOption.result = selectedValue;
+                delete updatedOption.nextQuestion;
+            }
+
+            try {
+                console.log('Sending option update:', updatedOption);
+                await updateOption(questionId, optionId, updatedOption);
+                
+                // Update the local state
+                Object.assign(option, updatedOption);
+                
+                // Refresh the UI
+                updateQuestionsList();
+            } catch (error) {
+                console.error('Error updating option destination:', error);
+                alert('Error updating option destination. Please try again.');
+                // Reset the dropdown to the previous value
+                selectElement.value = option.nextQuestion ? `Q${option.nextQuestion}` : option.result;
+            }
+        }
+
+        async function moveQuestionUp(questionId) {
+            try {
+                const questions = Array.from(document.querySelectorAll('.question-item'));
+                const currentIndex = questions.findIndex(q => 
+                    parseInt(q.getAttribute('data-question-id')) === questionId
+                );
+                
+                if (currentIndex > 0) {
+                    const newIndex = currentIndex - 1;
+                    const button = document.querySelector(`.arrow-button.up[onclick*="${questionId}"]`);
+                    if (button) button.disabled = true;
+                    
+                    await updateQuestionOrder(questionId, newIndex + 1);
+                    await loadTree();
+                    updateQuestionsList();
+                    
+                    // Highlight the moved item briefly
+                    const movedItem = document.querySelector(`[data-question-id="${questionId}"]`);
+                    if (movedItem) {
+                        movedItem.style.transition = 'background-color 0.3s ease';
+                        movedItem.style.backgroundColor = '#e1f0ff';
+                        setTimeout(() => {
+                            movedItem.style.backgroundColor = '';
+                        }, 500);
+                    }
+                }
+            } catch (error) {
+                console.error('Error moving question up:', error);
+                alert('Failed to move question up. Please try again.');
+            } finally {
+                const button = document.querySelector(`.arrow-button.up[onclick*="${questionId}"]`);
+                if (button) button.disabled = false;
+            }
+        }
+
+        async function moveQuestionDown(questionId) {
+            try {
+                const questions = Array.from(document.querySelectorAll('.question-item'));
+                const currentIndex = questions.findIndex(q => 
+                    parseInt(q.getAttribute('data-question-id')) === questionId
+                );
+                
+                if (currentIndex < questions.length - 1) {
+                    const newIndex = currentIndex + 1;
+                    const button = document.querySelector(`.arrow-button.down[onclick*="${questionId}"]`);
+                    if (button) button.disabled = true;
+                    
+                    await updateQuestionOrder(questionId, newIndex + 1);
+                    await loadTree();
+                    updateQuestionsList();
+                    
+                    // Highlight the moved item briefly
+                    const movedItem = document.querySelector(`[data-question-id="${questionId}"]`);
+                    if (movedItem) {
+                        movedItem.style.transition = 'background-color 0.3s ease';
+                        movedItem.style.backgroundColor = '#e1f0ff';
+                        setTimeout(() => {
+                            movedItem.style.backgroundColor = '';
+                        }, 500);
+                    }
+                }
+            } catch (error) {
+                console.error('Error moving question down:', error);
+                alert('Failed to move question down. Please try again.');
+            } finally {
+                const button = document.querySelector(`.arrow-button.down[onclick*="${questionId}"]`);
+                if (button) button.disabled = false;
+            }
+        }
+
+        function setupOutlineEventListeners() {
+            // Set up drag and drop
+            setupDragAndDrop();
+
+            // Question text editing
+            document.querySelectorAll('.question-text[contenteditable="true"]').forEach(element => {
+                let originalText = element.textContent;
+
+                element.addEventListener('focus', function() {
+                    originalText = this.textContent.trim();
+                    this.classList.add('editing');
+                });
+
+                element.addEventListener('blur', async function() {
+                    this.classList.remove('editing');
+                    const questionId = parseInt(this.dataset.questionId);
+                    const newText = this.textContent.trim();
+
+                    if (newText !== originalText) {
+                        try {
+                            await editQuestion(questionId, newText);
+                            originalText = newText;
+                        } catch (error) {
+                            console.error('Failed to update question text:', error);
+                            this.textContent = originalText;
+                            alert('Failed to update question. Please try again.');
+                        }
+                    }
+                });
+
+                element.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        this.blur();
+                    } else if (e.key === 'Escape') {
+                        this.textContent = originalText;
+                        this.blur();
+                    }
+                });
+            });
+
+            // Option text editing
+            document.querySelectorAll('.option-text[contenteditable="true"]').forEach(element => {
+                let originalText = element.textContent;
+
+                element.addEventListener('focus', function() {
+                    originalText = this.textContent.trim();
+                    this.classList.add('editing');
+                });
+
+                element.addEventListener('blur', async function() {
+                    this.classList.remove('editing');
+                    const questionId = parseInt(this.dataset.questionId);
+                    const optionId = this.dataset.optionId;
+                    const newText = this.textContent.trim();
+
+                    if (newText !== originalText) {
+                        try {
+                            const question = decisionTree.questions.find(q => q.id === questionId);
+                            const option = question.options.find(o => o.id === optionId);
+                            
+                            const updatedOption = {
+                                ...option,
+                                text: newText
+                            };
+
+                            await updateOption(questionId, optionId, updatedOption);
+                            originalText = newText;
+                        } catch (error) {
+                            console.error('Failed to update option text:', error);
+                            this.textContent = originalText;
+                            alert('Failed to update option. Please try again.');
+                        }
+                    }
+                });
+
+                element.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        this.blur();
+                    } else if (e.key === 'Escape') {
+                        this.textContent = originalText;
+                        this.blur();
+                    }
+                });
+            });
+
+            // Delete buttons
+            document.querySelectorAll('.delete-question-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const questionId = parseInt(this.dataset.questionId);
+                    deleteQuestion(questionId);
+                });
+            });
+
+            document.querySelectorAll('.delete-option-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const questionId = parseInt(this.dataset.questionId);
+                    const optionId = this.dataset.optionId;
+                    deleteOption(questionId, optionId);
+                });
+            });
+
+            // Add option button
+            document.querySelectorAll('.add-option-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const questionId = parseInt(this.dataset.questionId);
+                    addOption(questionId);
+                });
+            });
+        }
+
+        function editOptionDestination(questionId, optionId) {
+            const question = decisionTree.questions.find(q => q.id === questionId);
+            const option = question.options.find(o => o.id === optionId);
+            
+            const currentDest = option.nextQuestion ? `Q${option.nextQuestion}` : option.result;
+            const newDest = prompt(
+                'Enter destination:\n' +
+                'For question: Q<number> (e.g., Q2)\n' +
+                'For result: result_key (e.g., covered_calls)',
+                currentDest
+            );
+            
+            if (newDest) {
+                if (newDest.toUpperCase().startsWith('Q')) {
+                    const nextQuestionId = parseInt(newDest.substring(1));
+                    if (!isNaN(nextQuestionId)) {
+                        option.nextQuestion = nextQuestionId;
+                        delete option.result;
+                        updateQuestionsList();
+                    }
+                } else {
+                    option.result = newDest;
+                    delete option.nextQuestion;
+                    updateQuestionsList();
+                }
+            }
+        }
+
+        function setupDynamicEventListeners() {
+            // Add option buttons
+            document.querySelectorAll('.add-option-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const questionId = parseInt(e.target.getAttribute('data-question-id'));
+                    addOption(questionId);
+                });
+            });
+            
+            // Edit question buttons
+            document.querySelectorAll('.edit-question-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const questionId = parseInt(e.target.getAttribute('data-question-id'));
+                    editQuestion(questionId);
+                });
+            });
+            
+            // Delete question buttons
+            document.querySelectorAll('.delete-question-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const questionId = parseInt(e.target.getAttribute('data-question-id'));
+                    deleteQuestion(questionId);
+                });
+            });
+            
+            // Edit option buttons
+            document.querySelectorAll('.edit-option-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const questionId = parseInt(e.target.getAttribute('data-question-id'));
+                    const optionId = e.target.getAttribute('data-option-id');
+                    editOption(questionId, optionId);
+                });
+            });
+            
+            // Delete option buttons
+            document.querySelectorAll('.delete-option-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const questionId = parseInt(e.target.getAttribute('data-question-id'));
+                    const optionId = e.target.getAttribute('data-option-id');
+                    deleteOption(questionId, optionId);
+                });
+            });
+        }
+
+        // D3 Tree Functions
+        function toggleTreeView() {
+            const treeContainer = document.getElementById('treeContainer');
+            const questionContainer = document.getElementById('questionContainer');
+            
+            if (treeContainer.style.display === 'none') {
+                treeContainer.style.display = 'block';
+                questionContainer.style.display = 'none';
+                createTreeVisualization();
+            } else {
+                treeContainer.style.display = 'none';
+                questionContainer.style.display = 'block';
+            }
+        }
+
+        function convertToTreeData() {
+            // Convert decision tree to hierarchical data for D3
+            const root = {
+                name: "Start",
+                type: "root",
+                children: []
+            };
+
+            // Create a map of questions for easy lookup
+            const questionMap = new Map();
+            decisionTree.questions.forEach(q => {
+                questionMap.set(q.id, {
+                    name: q.question,
+                    type: "question",
+                    id: q.id,
+                    children: []
+                });
+            });
+
+            // Build the tree structure
+            decisionTree.questions.forEach(question => {
+                const questionNode = questionMap.get(question.id);
+                
+                question.options.forEach(option => {
+                    const optionNode = {
+                        name: option.text,
+                        type: "option",
+                        id: option.id,
+                        parentQuestion: question.id
+                    };
+
+                    if (option.nextQuestion) {
+                        // Link to next question
+                        const nextQuestion = questionMap.get(option.nextQuestion);
+                        if (nextQuestion) {
+                            optionNode.children = [nextQuestion];
+                        }
+                    } else if (option.result) {
+                        // Link to result
+                        const result = decisionTree.results[option.result];
+                        if (result) {
+                            optionNode.children = [{
+                                name: result.title,
+                                type: "result",
+                                description: result.description,
+                                id: option.result
+                            }];
+                        }
+                    }
+
+                    questionNode.children.push(optionNode);
+                });
+
+                // If this is the first question, add it to root
+                if (question.id === 1) {
+                    root.children.push(questionNode);
+                }
+            });
+
+            return root;
+        }
+
+        function createTreeVisualization() {
+            // Clear previous tree
+            d3.select("#treeSvg").selectAll("*").remove();
+
+            // Convert data
+            treeData = convertToTreeData();
+            
+            // Set up dimensions
+            const container = document.getElementById('treeSvg');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            const margin = { top: 20, right: 20, bottom: 20, left: 20 };
+
+            // Create SVG
+            const svg = d3.select("#treeSvg")
+                .attr("width", width)
+                .attr("height", height);
+
+            // Create tooltip
+            const tooltip = d3.select("body").append("div")
+                .attr("class", "tooltip")
+                .style("opacity", 0);
+
+            // Create zoom behavior
+            const zoom = d3.zoom()
+                .scaleExtent([0.1, 3])
+                .on("zoom", (event) => {
+                    g.attr("transform", event.transform);
+                });
+
+            svg.call(zoom);
+
+            // Create main group
+            const g = svg.append("g")
+                .attr("transform", `translate(${margin.left},${margin.top})`);
+
+            // Create tree layout - top to bottom
+            const tree = d3.tree()
+                .size([width - margin.left - margin.right, height - margin.top - margin.bottom]);
+
+            // Create hierarchy
+            const root = d3.hierarchy(treeData);
+            tree(root);
+
+            // Add links - vertical layout
+            const links = g.selectAll(".link")
+                .data(root.links())
+                .enter().append("path")
+                .attr("class", "link")
+                .attr("d", d3.linkVertical()
+                    .x(d => d.x)
+                    .y(d => d.y))
+                .style("stroke", "#bdc3c7")
+                .style("stroke-width", 2)
+                .style("fill", "none");
+
+            // Add nodes - vertical layout
+            const nodes = g.selectAll(".node")
+                .data(root.descendants())
+                .enter().append("g")
+                .attr("class", d => `node ${d.data.type}`)
+                .attr("transform", d => `translate(${d.x},${d.y})`)
+                .on("click", (event, d) => {
+                    if (d.data.type === "question") {
+                        // Navigate to question in question view
+                        toggleTreeView();
+                        const questionIndex = decisionTree.questions.findIndex(q => q.id === d.data.id);
+                        if (questionIndex !== -1) {
+                            currentQuestionIndex = questionIndex;
+                            showQuestion(questionIndex);
+                        }
+                    } else if (d.data.type === "result") {
+                        // Show result
+                        showResult(d.data.id);
+                    }
+                })
+                .on("mouseover", (event, d) => {
+                    tooltip.transition()
+                        .duration(200)
+                        .style("opacity", .9);
+                    tooltip.html(d.data.description || d.data.name)
+                        .style("left", (event.pageX + 10) + "px")
+                        .style("top", (event.pageY - 28) + "px");
+                })
+                .on("mouseout", (event, d) => {
+                    tooltip.transition()
+                        .duration(500)
+                        .style("opacity", 0);
+                });
+
+            // Add circles
+            nodes.append("circle")
+                .attr("r", d => {
+                    if (d.data.type === "root") return 8;
+                    if (d.data.type === "question") return 6;
+                    if (d.data.type === "result") return 5;
+                    return 4;
+                });
+
+            // Add text - positioned for vertical layout
+            nodes.append("text")
+                .attr("dy", d => d.data.type === "root" ? 25 : 20)
+                .attr("x", 0)
+                .style("text-anchor", "middle")
+                .text(d => {
+                    // Truncate long text
+                    const text = d.data.name;
+                    return text.length > 20 ? text.substring(0, 20) + "..." : text;
+                });
+
+            // Center the tree - vertical layout
+            const bounds = g.node().getBBox();
+            const fullWidth = width - margin.left - margin.right;
+            const fullHeight = height - margin.top - margin.bottom;
+            const xOffset = (fullWidth - bounds.width) / 2;
+            const yOffset = 20; // Start from top with some margin
+            
+            g.attr("transform", `translate(${xOffset + margin.left},${yOffset + margin.top})`);
+        }
+
+        function resetTreeZoom() {
+            const svg = d3.select("#treeSvg");
+            svg.transition().duration(750).call(
+                d3.zoom().transform,
+                d3.zoomIdentity
+            );
+        }
+
+        function toggleTreeLayout() {
+            treeLayout = treeLayout === 'horizontal' ? 'vertical' : 'horizontal';
+            createTreeVisualization();
+        }
+
+        function exportTree() {
+            const svg = document.getElementById('treeSvg');
+            const svgData = new XMLSerializer().serializeToString(svg);
+            const canvas = document.createElement("canvas");
+            const ctx = canvas.getContext("2d");
+            const img = new Image();
+            
+            img.onload = function() {
+                canvas.width = svg.clientWidth;
+                canvas.height = svg.clientHeight;
+                ctx.drawImage(img, 0, 0);
+                
+                const link = document.createElement('a');
+                link.download = 'decision-tree.png';
+                link.href = canvas.toDataURL();
+                link.click();
+            };
+            
+            img.src = "data:image/svg+xml;base64," + btoa(svgData);
+        }
+
+        // Initialize the tree when the page loads
+        document.addEventListener('DOMContentLoaded', async function() {
+            console.log('Page loaded, initializing tree...');
+            
+            // Set up event listeners
+            setupEventListeners();
+            
+            try {
+                // Try to load from database first
+                await loadTree();
+                updateQuestionsList(); // Always update the questions list
+            } catch (error) {
+                console.log('Could not load from database, using default tree');
+                debugTree();
+                initializeTree();
+                updateQuestionsList();
+            }
+        });
+
+        function setupEventListeners() {
+            // Admin controls
+            document.getElementById('adminToggleBtn').addEventListener('click', toggleAdminMode);
+            document.getElementById('debugBtn').addEventListener('click', debugTree);
+            document.getElementById('treeToggleBtn').addEventListener('click', toggleTreeView);
+            document.getElementById('testBtn').addEventListener('click', () => alert('JavaScript is working!'));
+            
+            // Admin panel buttons
+            document.getElementById('addQuestionBtn').addEventListener('click', addQuestion);
+            document.getElementById('saveTreeBtn').addEventListener('click', saveTree);
+            document.getElementById('loadTreeBtn').addEventListener('click', loadTree);
+            
+            // Tree controls
+            document.getElementById('resetZoomBtn').addEventListener('click', resetTreeZoom);
+            document.getElementById('toggleLayoutBtn').addEventListener('click', toggleTreeLayout);
+            document.getElementById('exportTreeBtn').addEventListener('click', exportTree);
+            
+            // Result actions
+            document.getElementById('restartTreeBtn').addEventListener('click', restartTree);
+            document.getElementById('saveResultsBtn').addEventListener('click', saveResults);
+            
+            // Navigation
+            document.getElementById('prevButton').addEventListener('click', previousQuestion);
+            document.getElementById('nextButton').addEventListener('click', nextQuestion);
+        }
+    </script>
+</body>
+</html>

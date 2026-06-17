@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AAL Technical Analysis | Options Database</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f766e 0%, #134e4a 50%, #115e59 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .nav-bar {
+            background: rgba(255,255,255,0.95);
+            padding: 12px 24px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .nav-bar a {
+            color: #134e4a;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+        .nav-bar a:hover { background: #ccfbf1; }
+        .nav-bar a.active { background: #0d9488; color: white; }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(45deg, #134e4a, #0f766e);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header p { margin-top: 8px; opacity: 0.9; font-size: 0.95rem; }
+        .content { padding: 30px; }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        input[type="text"] {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            width: 200px;
+        }
+        button {
+            padding: 12px 24px;
+            background: linear-gradient(45deg, #0d9488, #134e4a);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: transform 0.2s;
+        }
+        button:hover { transform: translateY(-2px); }
+        .meta-bar {
+            text-align: center;
+            margin: 16px 0 24px;
+            padding: 12px;
+            background: #f0fdfa;
+            border-radius: 8px;
+            color: #134e4a;
+            font-size: 0.95rem;
+        }
+        .meta-bar strong { font-size: 1.2rem; }
+        .exp-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        .exp-tab {
+            padding: 8px 16px;
+            border: 2px solid #99f6e4;
+            background: white;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+            color: #0f766e;
+            transition: all 0.2s;
+        }
+        .exp-tab:hover { background: #ccfbf1; }
+        .exp-tab.active { background: #0d9488; color: white; border-color: #0d9488; }
+        .options-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 10px;
+        }
+        .options-section {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+        .options-section h3 { margin: 0 0 15px 0; color: #333; text-align: center; }
+        .calls { border-left: 4px solid #28a745; }
+        .puts { border-left: 4px solid #dc3545; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid #ddd; white-space: nowrap; }
+        th { background: #e9ecef; font-weight: bold; }
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .empty-hint {
+            text-align: center;
+            padding: 30px;
+            color: #666;
+            background: #fffbeb;
+            border-radius: 8px;
+            border: 1px dashed #fbbf24;
+        }
+        @media (max-width: 768px) {
+            .options-container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="nav-bar">
+        <a href="/options-db" class="active">Options DB</a>
+        <a href="/dashboard">Live Dashboard</a>
+        <a href="/trade-ideas">Trade Ideas</a>
+        <a href="/fundamentals">Fundamentals</a>
+        <a href="/decision-tree">Decision Tree</a>
+        <a href="/backtest">Backtest</a>
+        <a href="/credentials">Credentials</a>
+    </nav>
+    <div class="container">
+        <div class="header">
+            <h1>AAL Technical Analysis — Options Chain</h1>
+            <p>MySQL-backed AAL options for charts and market direction — daily cron ingest, next 4 weeks</p>
+        </div>
+        <div class="content">
+            <div class="search-box">
+                <input type="text" id="symbolInput" placeholder="Symbol (e.g. AAL)" value="AAL">
+                <button onclick="loadOptions()">Load from DB</button>
+            </div>
+            <div id="metaBar"></div>
+            <div id="expTabs" class="exp-tabs"></div>
+            <div id="optionsData"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentData = null;
+        let activeExpIndex = 0;
+
+        async function loadOptions() {
+            const symbol = document.getElementById('symbolInput').value.toUpperCase().trim();
+            if (!symbol) return;
+
+            document.getElementById('optionsData').innerHTML = '<div class="loading">Loading from database...</div>';
+            document.getElementById('metaBar').innerHTML = '';
+            document.getElementById('expTabs').innerHTML = '';
+
+            try {
+                const response = await fetch(window.location.origin + '/api/options-db/' + symbol);
+                const json = await response.json();
+                if (!response.ok || json.error) throw new Error(json.error || 'Request failed');
+                currentData = json.data;
+                activeExpIndex = 0;
+                renderMeta(currentData);
+                renderExpTabs(currentData);
+                renderExpiration(currentData);
+            } catch (error) {
+                document.getElementById('optionsData').innerHTML =
+                    '<div class="error">Error: ' + error.message + '</div>';
+            }
+        }
+
+        function renderMeta(data) {
+            const fetched = data.last_fetched
+                ? new Date(data.last_fetched).toLocaleString()
+                : 'Never';
+            const price = data.underlying_price != null ? '$' + data.underlying_price : 'N/A';
+            document.getElementById('metaBar').innerHTML = `
+                <div class="meta-bar">
+                    <strong>${data.symbol}</strong> &nbsp;|&nbsp;
+                    Underlying: ${price} &nbsp;|&nbsp;
+                    Contracts: ${data.record_count} &nbsp;|&nbsp;
+                    Last ingested: ${fetched}
+                </div>`;
+        }
+
+        function renderExpTabs(data) {
+            const tabs = document.getElementById('expTabs');
+            if (!data.expirations || !data.expirations.length) {
+                tabs.innerHTML = '';
+                document.getElementById('optionsData').innerHTML = `
+                    <div class="empty-hint">
+                        No options in database for ${data.symbol}.
+                        Run <code>npm run fetch-options-aal</code> or wait for the daily cron job.
+                    </div>`;
+                return;
+            }
+            tabs.innerHTML = data.expirations.map((exp, i) =>
+                `<button class="exp-tab${i === activeExpIndex ? ' active' : ''}" onclick="selectExp(${i})">${exp.expiration}</button>`
+            ).join('');
+        }
+
+        function selectExp(index) {
+            activeExpIndex = index;
+            renderExpTabs(currentData);
+            renderExpiration(currentData);
+        }
+
+        function renderExpiration(data) {
+            if (!data.expirations || !data.expirations.length) return;
+            const exp = data.expirations[activeExpIndex];
+            document.getElementById('optionsData').innerHTML = `
+                <div class="options-container">
+                    <div class="options-section calls"><h3>Calls — ${exp.expiration}</h3>${createTable(exp.calls)}</div>
+                    <div class="options-section puts"><h3>Puts — ${exp.expiration}</h3>${createTable(exp.puts)}</div>
+                </div>`;
+        }
+
+        function createTable(options) {
+            if (!options || !options.length) return '<p>No contracts</p>';
+            let html = '<table><thead><tr><th>Strike</th><th>Last</th><th>Bid</th><th>Ask</th><th>Vol</th><th>OI</th><th>IV</th></tr></thead><tbody>';
+            options.forEach(o => {
+                const iv = o.impliedVolatility != null ? (o.impliedVolatility * 100).toFixed(1) + '%' : '—';
+                html += `<tr>
+                    <td>$${o.strike}</td>
+                    <td>${fmt(o.lastPrice)}</td>
+                    <td>${fmt(o.bid)}</td>
+                    <td>${fmt(o.ask)}</td>
+                    <td>${o.volume || 0}</td>
+                    <td>${o.openInterest || 0}</td>
+                    <td>${iv}</td>
+                </tr>`;
+            });
+            return html + '</tbody></table>';
+        }
+
+        function fmt(n) {
+            if (n == null) return '—';
+            return '$' + Number(n).toFixed(2);
+        }
+
+        window.onload = () => loadOptions();
+        document.getElementById('symbolInput').addEventListener('keypress', e => {
+            if (e.key === 'Enter') loadOptions();
+        });
+    </script>
+</body>
+</html>

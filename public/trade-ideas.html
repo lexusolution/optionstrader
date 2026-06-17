@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Program-Generated Trades | Stock Options</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #e4e4e7;
+        }
+        .nav-bar {
+            background: rgba(255,255,255,0.08);
+            padding: 12px 24px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .nav-bar a {
+            color: #a1a1aa;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        .nav-bar a:hover { color: #fff; background: rgba(255,255,255,0.1); }
+        .nav-bar a.active { background: #3b82f6; color: white; }
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .header h1 { font-size: 2rem; margin-bottom: 8px; color: #fff; }
+        .header p { color: #71717a; font-size: 1rem; }
+        .search-box {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            justify-content: center;
+        }
+        .search-box input {
+            padding: 14px 20px;
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 8px;
+            font-size: 16px;
+            width: 180px;
+            background: rgba(255,255,255,0.05);
+            color: #fff;
+        }
+        .search-box input::placeholder { color: #71717a; }
+        .search-box button {
+            padding: 14px 28px;
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+        .search-box button:hover { transform: translateY(-1px); }
+        .search-box button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .price-banner {
+            background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(37,99,235,0.1));
+            border: 1px solid rgba(59,130,246,0.3);
+            border-radius: 12px;
+            padding: 16px 24px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .price-banner .symbol { font-size: 1.5rem; font-weight: 700; }
+        .price-banner .price { font-size: 1.8rem; color: #22c55e; }
+        .price-banner .updated { font-size: 0.85rem; color: #71717a; }
+        .trades-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+        .trade-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.2s;
+        }
+        .trade-card:hover { border-color: rgba(59,130,246,0.4); background: rgba(255,255,255,0.08); }
+        .trade-card .strategy-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        .strategy-badge.BUY_CALL { background: rgba(34,197,94,0.2); color: #4ade80; }
+        .strategy-badge.BUY_PUT { background: rgba(239,68,68,0.2); color: #f87171; }
+        .strategy-badge.SELL_PUT { background: rgba(251,191,36,0.2); color: #fbbf24; }
+        .trade-card .risk-badge {
+            float: right;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+        .risk-badge.LOW { background: rgba(34,197,94,0.2); color: #4ade80; }
+        .risk-badge.MEDIUM { background: rgba(251,191,36,0.2); color: #fbbf24; }
+        .risk-badge.HIGH { background: rgba(239,68,68,0.2); color: #f87171; }
+        .trade-card h3 { font-size: 1.1rem; margin-bottom: 16px; color: #fff; }
+        .trade-card .description { font-size: 0.9rem; color: #a1a1aa; margin-bottom: 16px; line-height: 1.4; }
+        .trade-card .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .trade-card .metric {
+            background: rgba(0,0,0,0.2);
+            padding: 12px;
+            border-radius: 8px;
+        }
+        .trade-card .metric-label { font-size: 0.75rem; color: #71717a; text-transform: uppercase; margin-bottom: 4px; }
+        .trade-card .metric-value { font-size: 1rem; font-weight: 600; }
+        .trade-card .metric-value.profit { color: #22c55e; }
+        .trade-card .metric-value.loss { color: #ef4444; }
+        .trade-card .metric-value.neutral { color: #a1a1aa; }
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: #71717a;
+        }
+        .loading.spinner { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .error {
+            background: rgba(239,68,68,0.15);
+            border: 1px solid rgba(239,68,68,0.3);
+            color: #f87171;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .empty { text-align: center; padding: 40px; color: #71717a; }
+    </style>
+</head>
+<body>
+    <nav class="nav-bar">
+        <a href="/dashboard">Options Dashboard</a>
+        <a href="/trade-ideas" class="active">Program Trades</a>
+        <a href="/fundamentals">Fundamentals</a>
+        <a href="/decision-tree">Decision Tree</a>
+        <a href="/backtest">Backtest</a>
+        <a href="/credentials">Credentials</a>
+    </nav>
+    <div class="container">
+        <div class="header">
+            <h1>Program-Generated Option Trades</h1>
+            <p>Algorithm-generated trade ideas with profit/loss projections and risk analysis</p>
+        </div>
+        <div class="search-box">
+            <input type="text" id="symbolInput" placeholder="Symbol (e.g., AAPL)" value="AAPL">
+            <button id="generateBtn" onclick="loadTrades()">Generate Trades</button>
+        </div>
+        <div id="priceBanner"></div>
+        <div id="tradesContainer"></div>
+    </div>
+
+    <script>
+        async function loadTrades() {
+            const symbol = document.getElementById('symbolInput').value.toUpperCase().trim();
+            if (!symbol) return;
+
+            const btn = document.getElementById('generateBtn');
+            const container = document.getElementById('tradesContainer');
+            const banner = document.getElementById('priceBanner');
+
+            btn.disabled = true;
+            container.innerHTML = '<div class="loading">Generating trade ideas...</div>';
+            banner.innerHTML = '';
+
+            try {
+                const res = await fetch(window.location.origin + '/api/trade-ideas/' + symbol);
+                const data = await res.json();
+
+                if (data.error) throw new Error(data.error);
+
+                banner.innerHTML = `
+                    <div class="price-banner">
+                        <span class="symbol">${data.symbol}</span>
+                        <span class="price">$${data.currentPrice?.toFixed(2) || '—'}</span>
+                        <span class="updated">${data.timestamp ? new Date(data.timestamp).toLocaleTimeString() : ''}</span>
+                    </div>
+                `;
+
+                if (!data.trades || data.trades.length === 0) {
+                    container.innerHTML = '<div class="empty">No trade ideas generated. Try a different symbol or check if options data is available.</div>';
+                    return;
+                }
+
+                container.innerHTML = '<div class="trades-grid">' + data.trades.map(t => renderTrade(t)).join('') + '</div>';
+            } catch (err) {
+                container.innerHTML = '<div class="error">Error: ' + err.message + '</div>';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function renderTrade(t) {
+            const maxP = t.maxProfit != null ? '$' + t.maxProfit.toFixed(2) : 'Unlimited';
+            const maxL = '$' + t.maxLoss.toFixed(2);
+
+            return `
+                <div class="trade-card">
+                    <span class="strategy-badge ${t.strategyType}">${t.strategyType.replace('_', ' ')}</span>
+                    <span class="risk-badge ${t.riskLevel}">${t.riskLevel} RISK</span>
+                    <h3>${t.symbol} ${t.expiration} $${t.strike} ${t.type}</h3>
+                    <p class="description">${t.description}</p>
+                    <div class="metrics">
+                        <div class="metric">
+                            <div class="metric-label">Cost / Credit</div>
+                            <div class="metric-value">${t.strategyType.startsWith('BUY_') ? '-$' : '+'}${(t.premium * 100).toFixed(2)}</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Breakeven</div>
+                            <div class="metric-value neutral">$${t.breakeven.toFixed(2)}</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Max Profit</div>
+                            <div class="metric-value profit">${maxP}</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Max Loss</div>
+                            <div class="metric-value loss">${maxL}</div>
+                        </div>
+                        ${t.riskReward ? `
+                        <div class="metric">
+                            <div class="metric-label">Risk / Reward</div>
+                            <div class="metric-value">1 : ${t.riskReward}</div>
+                        </div>
+                        ` : ''}
+                        ${t.impliedVolatility ? `
+                        <div class="metric">
+                            <div class="metric-label">Implied Vol</div>
+                            <div class="metric-value">${t.impliedVolatility}%</div>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        window.onload = () => loadTrades();
+        document.getElementById('symbolInput').addEventListener('keypress', e => {
+            if (e.key === 'Enter') loadTrades();
+        });
+    </script>
+</body>
+</html>

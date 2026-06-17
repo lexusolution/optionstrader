@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Options Trader Dashboard | Stock Options</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .nav-bar {
+            background: rgba(255,255,255,0.95);
+            padding: 12px 24px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .nav-bar a {
+            color: #2c3e50;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+        .nav-bar a:hover { background: #e9ecef; }
+        .nav-bar a.active { background: #3498db; color: white; }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(45deg, #1e3c72, #2a5298);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .content { padding: 30px; }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            justify-content: center;
+        }
+        input[type="text"] {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            width: 200px;
+        }
+        button {
+            padding: 12px 24px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: transform 0.2s;
+        }
+        button:hover { transform: translateY(-2px); }
+        .price-display {
+            text-align: center;
+            margin: 20px 0;
+            font-size: 24px;
+            font-weight: bold;
+            color: #2a5298;
+        }
+        .options-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+        .options-section {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+        }
+        .options-section h3 { margin: 0 0 15px 0; color: #333; text-align: center; }
+        .calls { border-left: 4px solid #28a745; }
+        .puts { border-left: 4px solid #dc3545; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 8px; text-align: right; border-bottom: 1px solid #ddd; }
+        th { background: #e9ecef; font-weight: bold; }
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        @media (max-width: 768px) {
+            .options-container { grid-template-columns: 1fr; }
+            .search-box { flex-direction: column; align-items: center; }
+            input[type="text"] { width: 100%; max-width: 300px; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="nav-bar">
+        <a href="/options-db">Options DB</a>
+        <a href="/dashboard" class="active">Options Dashboard</a>
+        <a href="/trade-ideas">Trade Ideas</a>
+        <a href="/fundamentals">Fundamentals</a>
+        <a href="/decision-tree">Decision Tree</a>
+        <a href="/backtest">Backtest</a>
+        <a href="/credentials">Credentials</a>
+    </nav>
+    <div class="container">
+        <div class="header">
+            <h1>Options Trader Dashboard</h1>
+            <p>Real-time options data from Yahoo Finance</p>
+        </div>
+        <div class="content">
+            <div class="search-box">
+                <input type="text" id="symbolInput" placeholder="Enter symbol (e.g., AAL)" value="AAL">
+                <button onclick="loadOptions()">Get Options Data</button>
+                <button id="refreshBtn" onclick="startAutoRefresh()">Auto Refresh</button>
+            </div>
+            <div id="priceDisplay"></div>
+            <div id="optionsData"></div>
+        </div>
+    </div>
+
+    <script>
+        let autoRefreshInterval = null;
+
+        async function loadOptions() {
+            const symbol = document.getElementById('symbolInput').value.toUpperCase().trim();
+            if (!symbol) return;
+
+            document.getElementById('optionsData').innerHTML = '<div class="loading">Loading options data...</div>';
+            document.getElementById('priceDisplay').innerHTML = '';
+
+            try {
+                const apiUrl = window.location.origin + '/api/options/' + symbol;
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+
+                if (data.error) throw new Error(data.error);
+                displayOptionsData(data);
+            } catch (error) {
+                document.getElementById('optionsData').innerHTML =
+                    '<div class="error">Error: ' + error.message + '</div>';
+            }
+        }
+
+        function displayOptionsData(data) {
+            document.getElementById('priceDisplay').innerHTML = `
+                <div class="price-display">
+                    ${data.symbol}: $${data.current_price}
+                    <div style="font-size: 14px; color: #666; margin-top: 5px;">
+                        Expiration: ${data.expiration || 'N/A'} | Updated: ${new Date(data.timestamp).toLocaleTimeString()}
+                    </div>
+                </div>
+            `;
+
+            const callsTable = createOptionsTable(data.calls || []);
+            const putsTable = createOptionsTable(data.puts || []);
+
+            document.getElementById('optionsData').innerHTML = `
+                <div class="options-container">
+                    <div class="options-section calls"><h3>Call Options</h3>${callsTable}</div>
+                    <div class="options-section puts"><h3>Put Options</h3>${putsTable}</div>
+                </div>
+            `;
+        }
+
+        function createOptionsTable(options) {
+            if (!options.length) return '<p>No options data available</p>';
+            let html = '<table><thead><tr><th>Strike</th><th>Last</th><th>Bid</th><th>Ask</th><th>Volume</th><th>OI</th></tr></thead><tbody>';
+            options.forEach(o => {
+                html += '<tr><td>$' + o.strike + '</td><td>$' + (o.lastPrice || 0) + '</td><td>$' + (o.bid || 0) + '</td><td>$' + (o.ask || 0) + '</td><td>' + (o.volume || 0) + '</td><td>' + (o.openInterest || 0) + '</td></tr>';
+            });
+            return html + '</tbody></table>';
+        }
+
+        function startAutoRefresh() {
+            const btn = document.getElementById('refreshBtn');
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+                autoRefreshInterval = null;
+                btn.textContent = 'Auto Refresh';
+                return;
+            }
+            autoRefreshInterval = setInterval(loadOptions, 30000);
+            btn.textContent = 'Stop Refresh';
+            loadOptions();
+        }
+
+        window.onload = () => loadOptions();
+        document.getElementById('symbolInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') loadOptions();
+        });
+    </script>
+</body>
+</html>
