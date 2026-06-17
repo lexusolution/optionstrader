@@ -1,163 +1,245 @@
-# OptionsTrader
+# Stock Options Trading Application
 
-A comprehensive stock options analysis application that leverages free cloud resources and AI services to analyze market data and provide trading recommendations.
+**nodejsoptions-backend** (this repo) — Node.js app for **AAL technical analysis**: charts, market direction, MySQL-backed options-db (daily AAL cron), fundamentals, decision tree.
 
-## Architecture
+**public_html/optionstrader** (server only, not in this repo) — Python app for **options scanning**: combinations search and profitability at `/optionstrader`.
 
-```mermaid
-graph TD
-    %% Users and Frontend
-    User(User) --> Dashboard(Dashboard UI on Mochahost Node.js/React)
-    
-    %% Data Sources
-    PolygonAPI[Polygon.io API] -->|News Data| NewsScript[run_analysis.py on Mochahost]
-    PolygonAPI -->|Price History| PriceScript[fetch_price.py on Mochahost]
-    
-    %% Primary Database - Oracle Cloud
-    NewsScript -->|Store News & Sentiment| OracleDB[(Oracle JSON DB)]
-    PriceScript -->|Store Price Data| OracleDB
-    
-    %% AI Processing - Google Cloud
-    NewsScript -->|Sentiment Analysis| GeminiAI[Google Gemini API]
-    GeminiAI -->|Results| NewsScript
-    NewsScript -.->|Backup Analysis| GoogleNL[Google Natural Language API]
-    GoogleNL -.->|Sentiment Results| NewsScript
-    
-    %% AI Processing - Azure
-    NewsScript -.->|Additional Analysis| AzureTxtAnal[Azure Text Analytics]
-    AzureTxtAnal -.->|Sentiment Results| NewsScript
-    
-    %% AI Processing - AWS
-    NewsScript -.->|Alternative Analysis| AWSComprehend[AWS Comprehend]
-    AWSComprehend -.->|Sentiment Results| NewsScript
-    
-    %% Alert System - AWS
-    NewsScript -->|High/Low Sentiment| AWSLambda[AWS Lambda]
-    AWSLambda -->|Generate Audio| AmazonPolly[Amazon Polly]
-    AmazonPolly -->|Store MP3| S3[AWS S3 Bucket]
-    AWSLambda -->|Send Alert| SNS[AWS SNS]
-    SNS -->|Email Alert| User
-    
-    %% Azure API Functions
-    AzureGetNews[Azure Function: getNews] -->|Query| OracleDB
-    AzureGetPrice[Azure Function: getPriceHistory] -->|Query| OracleDB
-    AzureGetDecision[Azure Function: getDecision] -->|Query News| AzureGetNews
-    AzureGetDecision -->|Query Price| AzureGetPrice
-    AzureGetDecision -->|Generate Decision| AzureGetDecision
-    
-    %% Google Cloud Functions
-    GCPBackup[GCP Function: backupData] -.->|Backup News| FirestoreDB[(Google Firestore)]
-    GCPBackup -.->|Archive Data| GCS[(Google Cloud Storage)]
-    GCPBackup -.->|Fetch Data| AzureGetNews
-    
-    %% AWS Additional Services
-    AWSForecasting[AWS Lambda: priceForecast] -.->|Historical Prices| AzureGetPrice
-    AWSForecasting -.->|ML Prediction| AWSSageMaker[AWS SageMaker]
-    AWSSageMaker -.->|Store Model| S3
-    AWSForecasting -.->|Store Predictions| DynamoDB[(AWS DynamoDB)]
-    
-    %% Azure ML Services
-    AzureAutoML[Azure AutoML] -.->|Training Data| AzureGetPrice
-    AzureAutoML -.->|Store Model| AzureBlobStorage[(Azure Blob Storage)]
-    AzureGetDecision -.->|Validate Decision| AzureAutoML
-    
-    %% Oracle Additional Services
-    OracleFunction[Oracle Cloud Function] -.->|DB Maintenance| OracleDB
-    
-    %% Dashboard Connections
-    Dashboard -->|Fetch News| AzureGetNews
-    Dashboard -->|Fetch Price Data| AzureGetPrice
-    Dashboard -->|Get Trading Recommendation| AzureGetDecision
-    Dashboard -.->|Optional: Direct Access| DynamoDB
-    
-    %% Automation
-    MochaCron1[Mochahost Cron Job 1] -->|Daily Trigger| NewsScript
-    MochaCron2[Mochahost Cron Job 2] -->|Daily Trigger| PriceScript
-    GCPScheduler[Google Cloud Scheduler] -.->|Daily Trigger| GCPBackup
-    
-    %% Styling
-    classDef aws fill:#FF9900,stroke:#232F3E,color:white
-    classDef azure fill:#0089D6,stroke:#0072C6,color:white
-    classDef gcp fill:#4285F4,stroke:#3367D6,color:white
-    classDef oracle fill:#F80000,stroke:#D00000,color:white
-    classDef mochahost fill:#76B900,stroke:#5B9600,color:white
-    classDef api fill:#FF5722,stroke:#E64A19,color:white
-    classDef user fill:#9C27B0,stroke:#7B1FA2,color:white
-    
-    class AWSLambda,S3,SNS,AmazonPolly,AWSComprehend,AWSSageMaker,AWSForecasting,DynamoDB aws
-    class AzureGetNews,AzureGetPrice,AzureGetDecision,AzureTxtAnal,AzureAutoML,AzureBlobStorage azure
-    class GeminiAI,GoogleNL,GCPBackup,FirestoreDB,GCS,GCPScheduler gcp
-    class OracleDB,OracleFunction oracle
-    class NewsScript,PriceScript,Dashboard,MochaCron1,MochaCron2 mochahost
-    class PolygonAPI api
-    class User user
+## Production (MochHost)
+
+Two apps run on **trading.dchomelocator.com** at **different URL paths**:
+
+| App | URL | Role |
+|-----|-----|------|
+| **Python** options scanner | [trading.dchomelocator.com/optionstrader/](https://trading.dchomelocator.com/optionstrader/) | Options chains, combinations, profitability search |
+| **Node.js** (this repo) | [trading.dchomelocator.com/optionstrader2/](https://trading.dchomelocator.com/optionstrader2/) | AAL technical analysis, charts, market direction, DB-backed options |
+
+| Doc | Purpose |
+|-----|---------|
+| [docs/MOCHAHOST_INSTALL.md](docs/MOCHAHOST_INSTALL.md) | Master step-by-step install (MySQL, Python, Node, Cron) |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Deploy workflow, FTP, cPanel env vars |
+| [docs/ARCHITECTURE_DEPLOYMENT.md](docs/ARCHITECTURE_DEPLOYMENT.md) | Dual-app topology, URL map, diagrams |
+| [docs/GITHUB.md](docs/GITHUB.md) | Connect, commit, push — secrets policy |
+| [MOCHAHOST.md](MOCHAHOST.md) | Quick reference pointer |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | In-app design and data flow |
+
+## Prerequisites
+
+Before running this application, you need to install:
+
+1. **Node.js** (version 16 or higher)
+2. **PostgreSQL** (version 12 or higher)
+3. **npm** (comes with Node.js)
+
+## Installation Steps
+
+### 1. Install Node.js
+
+1. Go to [https://nodejs.org/](https://nodejs.org/)
+2. Download the LTS version for Windows
+3. Run the installer and follow the setup wizard
+4. Verify installation by opening PowerShell and running:
+   ```bash
+   node --version
+   npm --version
+   ```
+
+### 2. Install PostgreSQL
+
+1. Go to [https://www.postgresql.org/download/windows/](https://www.postgresql.org/download/windows/)
+2. Download the installer for Windows
+3. Run the installer and follow the setup wizard
+4. **Important**: Remember the password you set for the `postgres` user
+5. Keep the default port (5432)
+6. Install pgAdmin if you want a GUI to manage your database
+
+### 3. Set up the Database
+
+Since you already have PostgreSQL installed with a database called `optionstrader`, you can:
+
+1. Open pgAdmin or use psql command line
+2. Connect to your existing `optionstrader` database
+3. Run the SQL script from `database/setup.sql` to create the necessary tables
+4. Alternatively, you can create a new database if you prefer:
+   ```sql
+   CREATE DATABASE stock_options;
+   ```
+
+### 4. Configure Environment Variables
+
+1. Copy `config.env.example` to `.env`
+2. Update the database credentials in `.env`:
+   ```
+   DB_USER=postgres
+   DB_HOST=localhost
+   DB_NAME=optionstrader
+   DB_PASSWORD=your_actual_password
+   DB_PORT=5432
+   ```
+
+### 5. Install Dependencies
+
+Open PowerShell in the project directory and run:
+```bash
+npm install
 ```
 
-## Overview
+### 6. Start the Application
 
-OptionsTrader is a multi-cloud stock options analysis application that leverages free tiers of AWS, Azure, Google Cloud, and Oracle Cloud to provide comprehensive market analysis and trading recommendations. The application collects news and price data, performs sentiment analysis using various AI services, and displays the results in an interactive dashboard.
+```bash
+# Development mode (with auto-restart)
+npm run dev
 
-## Key Features
+# Production mode
+npm start
+```
 
-- **Data Collection**: Automated collection of stock news and price history from Polygon.io API
-- **AI-Powered Analysis**: Sentiment analysis using Google Gemini API, with backup options from AWS Comprehend and Azure Text Analytics
-- **Multi-Cloud Storage**: Primary data storage in Oracle Cloud's Always Free JSON Database, with backups in Google Firestore and AWS DynamoDB
-- **Serverless Computing**: API endpoints distributed across Azure Functions and AWS Lambda to stay within free tier limits
-- **Automated Alerts**: Voice alerts for significant market movements using AWS Polly and SNS
-- **Interactive Dashboard**: React-based frontend with Chart.js visualizations
+The server will start on `http://localhost:3000`
 
-## Cloud Resources Utilized
+## MochHost deployment (production)
 
-### AWS Free Tier
-- Lambda for serverless functions
-- S3 for media storage
-- DynamoDB for backup/cache
-- Comprehend for sentiment analysis
-- Polly for voice alerts
-- SNS for notifications
-- CloudWatch for monitoring
+Both apps run concurrently. Deploy **only the Node app** from this repo to the **backend** folder — not the Python backend or its public folder.
 
-### Azure Free Tier
-- Azure Functions for API endpoints
-- Cosmos DB for secondary database
-- Blob Storage for backups
-- Text Analytics for sentiment analysis
-- Application Insights for monitoring
+| App | Backend (cPanel root) | Public folder | URL |
+|-----|----------------------|---------------|-----|
+| **Python** (not this repo) | `pythonoptions-backend` | `public_html/optionstrader` | [/optionstrader/](https://trading.dchomelocator.com/optionstrader/) |
+| **Node** (this repo) | `nodejsoptions-backend` | `public_html/optionstrader2` | [/optionstrader2/](https://trading.dchomelocator.com/optionstrader2/) |
 
-### Google Cloud Free Tier
-- Cloud Functions for data processing
-- Firestore for document storage
-- Cloud Storage for archiving
-- Natural Language API for sentiment analysis
-- Cloud Scheduler for automation
+Both apps share MySQL: `DB_NAME=lexusolu_trading1`, `DB_USER=lexusolu_cursor`, `DB_HOST=localhost` (see [MOCHAHOST.md](MOCHAHOST.md)).
 
-### Oracle Cloud Free Tier
-- Autonomous JSON Database for primary storage
-- Cloud Functions for database maintenance
+```bash
+npm run deploy          # builds ./deploy
+npm run upload-ftp      # FTP to /nodejsoptions-backend (set FTP_PASS first)
+```
 
-## Implementation Plan
+See [docs/MOCHAHOST_INSTALL.md](docs/MOCHAHOST_INSTALL.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for cPanel setup (`server.js`, shared MySQL env vars, `migrate-options`, AAL cron).
 
-The implementation is divided into several phases:
+## Documentation & Learning
 
-1. **Infrastructure Setup**: Setting up accounts and configuring free tier resources
-2. **Data Collection**: Implementing scripts to gather news and price data
-3. **Analysis Pipeline**: Setting up AI services for sentiment analysis
-4. **API Layer**: Creating serverless functions to serve data
-5. **Frontend**: Building the React-based dashboard
-6. **Decision Engine**: Implementing the trading recommendation system
-7. **Monitoring**: Setting up cross-cloud monitoring and alerting
+- **[docs/MOCHAHOST_INSTALL.md](docs/MOCHAHOST_INSTALL.md)** – Master MochHost install guide (MySQL, Python, Node, Cron)
+- **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** – Deploy workflow and environment configuration
+- **[docs/GITHUB.md](docs/GITHUB.md)** – GitHub connect, commit, push, `.gitignore`
+- **[docs/ARCHITECTURE_DEPLOYMENT.md](docs/ARCHITECTURE_DEPLOYMENT.md)** – Dual-app topology and URL map
+- **[LEARNING.md](LEARNING.md)** – Learning path: concepts, project structure, patterns
+- **[MOCHAHOST.md](MOCHAHOST.md)** – Quick MochHost reference pointer
+- **[docs/TOOLS_AND_INTEGRATIONS.md](docs/TOOLS_AND_INTEGRATIONS.md)** – Documentation tools (JSDoc, Swagger, Mermaid, dbdiagram.io), GitHub integrations
+- **[database/schema.dbml](database/schema.dbml)** – Database schema for dbdiagram.io (visual ER diagram)
 
-For a detailed implementation plan, see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Code is extensively commented to support learning. Start with `server.js` and follow the flow.
 
-## Getting Started
+## Features (Node app — nodejsoptions-backend)
 
-To deploy this project, follow these steps:
+- **AAL Options DB** – Daily cron ingest → MySQL; `/options-db` landing page (AAL TA focus)
+- **Options Dashboard** – Real-time options data from Yahoo Finance (calls, puts, price)
+- **Fundamentals** – Charts and historical data from ingested DB tables
+- **Decision Tree** – Interactive Q&A flow for strategy recommendations
+- **Trade Ideas / Backtest** – Generated trades and backtesting *(combinations search → Python app)*
 
-1. Clone this repository
-2. Set up accounts with AWS, Azure, Google Cloud, and Oracle Cloud
-3. Follow the setup instructions in [SETUP.md](SETUP.md)
-4. Deploy the application components as described in [DEPLOYMENT.md](DEPLOYMENT.md)
+## Pages
 
-## License
+- **Options DB (landing)** – `http://localhost:3000/options-db` – AAL technical analysis, MySQL-backed options chain
+- **Dashboard** – `http://localhost:3000/dashboard` – Live options data for any symbol
+- **Fundamentals** – `http://localhost:3000/fundamentals` – Charts, sector, competitors
+- **Decision Tree** – `http://localhost:3000/decision-tree` – Strategy recommendation flow
+- **Trade Ideas** – `http://localhost:3000/trade-ideas` – Program-generated trades
+- **Backtest** – `http://localhost:3000/backtest`
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+The decision tree guides users through a series of questions about:
+- Investment goals (income, growth, hedging, speculation)
+- Risk tolerance
+- Market outlook
+- Time horizon
+
+Based on their answers, it recommends specific options strategies like:
+- Covered Calls
+- Cash-Secured Puts
+- Protective Puts
+- Long Calls/Puts
+- Spreads and Straddles
+- And many more...
+
+## API Endpoints
+
+- `GET /` - Redirects to `/options-db` (AAL TA landing)
+- `GET /options-db` - AAL technical analysis — MySQL-backed options chain
+- `GET /dashboard` - Live options dashboard (Yahoo Finance)
+- `GET /decision-tree` - Interactive decision tree page
+- `GET /api/options/:symbol` - Live options chain (calls/puts) from Yahoo Finance
+- `GET /api/price/:symbol` - Current stock price
+- `GET /api/decision-tree` - Get decision tree structure
+- `POST /api/decision-tree` - Save decision tree
+- `POST /api/save-decision-tree-results` - Save decision tree session results
+- `GET /api/decision-tree-results` - Get decision tree results history
+
+## Documentation (Learn the Codebase)
+
+| File | Purpose |
+|------|---------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System design, data flow, Mermaid diagrams |
+| [docs/MOCHAHOST_INSTALL.md](docs/MOCHAHOST_INSTALL.md) | Master MochHost install guide |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Deploy workflow and env configuration |
+| [docs/GITHUB.md](docs/GITHUB.md) | GitHub workflow and secrets policy |
+| [docs/ARCHITECTURE_DEPLOYMENT.md](docs/ARCHITECTURE_DEPLOYMENT.md) | Production dual-app layout (`/optionstrader` + `/optionstrader2`) |
+| [LEARNING.md](LEARNING.md) | Learning path, concepts, how to master the stack |
+| [MOCHAHOST.md](MOCHAHOST.md) | Quick MochHost reference |
+| [docs/TOOLS_AND_INTEGRATIONS.md](docs/TOOLS_AND_INTEGRATIONS.md) | JSDoc, Swagger, dbdiagram.io, GitHub tools |
+| [database/schema.dbml](database/schema.dbml) | DBML for [dbdiagram.io](https://dbdiagram.io) - visual ER diagram |
+
+The codebase has extensive inline comments explaining what each part does and why.
+
+## Project Structure
+
+```
+StockOptions/
+├── server.js                   # Main server (entry point) - heavily commented
+├── package.json                # Node.js dependencies (includes yahoo-finance2)
+├── config.env.example          # Environment variables template
+├── docs/                       # Documentation
+│   ├── MOCHAHOST_INSTALL.md    # Master MochHost install guide
+│   ├── DEPLOYMENT.md           # Deploy workflow overview
+│   ├── GITHUB.md               # Git workflow and secrets
+│   ├── ARCHITECTURE_DEPLOYMENT.md
+│   └── TOOLS_AND_INTEGRATIONS.md
+├── public/
+│   ├── dashboard.html          # Options dashboard (live data from optionstrader)
+│   └── decision-tree.html      # Interactive decision tree page
+├── services/
+│   ├── decisionTreeService.js  # Decision tree CRUD
+│   └── marketDataService.js    # Yahoo Finance options & price (from optionstrader)
+├── database/
+│   └── setup.sql               # Database schema
+└── README.md                   # This file
+```
+
+## Troubleshooting
+
+### Common Issues
+
+1. **Port already in use**: Change the PORT in your `.env` file
+2. **Database connection failed**: 
+   - Check if PostgreSQL is running
+   - Verify credentials in `.env`
+   - Ensure database `stock_options` exists
+3. **Module not found**: Run `npm install` again
+
+### PostgreSQL Service
+
+If PostgreSQL isn't running:
+1. Open Services (Win + R, type `services.msc`)
+2. Find "PostgreSQL" service
+3. Right-click and select "Start"
+
+## Next Steps
+
+After successful setup, you can:
+1. Add news/earnings data ingestion (as discussed for Oracle APEX integration)
+2. Implement user authentication
+3. Add batch export of options to CSV (like optionstrader's getoptions.py)
+4. Extend decision trees with crypto or additional strategies
+
+## Support
+
+If you encounter issues:
+1. Check the console output for error messages
+2. Verify all prerequisites are installed
+3. Ensure database is running and accessible
+
