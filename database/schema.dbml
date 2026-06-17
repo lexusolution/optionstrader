@@ -1,0 +1,88 @@
+// Database Schema - Stock Options Application
+// Copy this into dbdiagram.io to visualize the schema
+// https://dbdiagram.io
+
+Table raw_api_data {
+  id serial [pk, increment]
+  symbol varchar(10) [not null]
+  data_type varchar(50) [not null]
+  source varchar(50) [default: 'yahoo_finance']
+  raw_payload jsonb [not null]
+  fetched_at timestamp [default: `now()`]
+  
+  indexes {
+    (symbol, data_type) [unique]
+  }
+}
+
+Table stock_historical {
+  id serial [pk, increment]
+  symbol varchar(10) [not null]
+  trade_date date [not null]
+  open_price decimal
+  high_price decimal
+  low_price decimal
+  close_price decimal
+  volume bigint
+  
+  indexes {
+    (symbol, trade_date) [unique]
+  }
+}
+
+Table stock_fundamentals {
+  id serial [pk, increment]
+  symbol varchar(10) [unique, not null]
+  company_name varchar(255)
+  market_cap bigint
+  trailing_pe decimal
+  forward_pe decimal
+  eps decimal
+  revenue bigint
+  profit_margin decimal
+  dividend_yield decimal
+  beta decimal
+  fifty_two_week_high decimal
+  fifty_two_week_low decimal
+  current_price decimal
+  long_business_summary text
+}
+
+Table stock_sector {
+  id serial [pk, increment]
+  symbol varchar(10) [unique, not null]
+  sector varchar(100)
+  industry varchar(150)
+  website varchar(500)
+  employees integer
+}
+
+Table stock_competitors {
+  id serial [pk, increment]
+  symbol varchar(10) [not null]
+  competitor_symbol varchar(10) [not null]
+  competitor_name varchar(255)
+  display_order integer
+  
+  indexes {
+    (symbol, competitor_symbol) [unique]
+  }
+}
+
+Table data_ingestion_log {
+  id serial [pk, increment]
+  symbol varchar(10) [not null]
+  data_type varchar(50) [not null]
+  records_updated integer
+  last_ingested_at timestamp
+  
+  indexes {
+    (symbol, data_type) [unique]
+  }
+}
+
+// Parsed from raw_api_data
+raw_api_data ||--o{ stock_historical : "historical"
+raw_api_data ||--o| stock_fundamentals : "quoteSummary"
+raw_api_data ||--o| stock_sector : "quoteSummary"
+raw_api_data ||--o{ stock_competitors : "recommendationsBySymbol"
